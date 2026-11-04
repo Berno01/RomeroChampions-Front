@@ -30,6 +30,38 @@ import {
   FormDraftState,
 } from '../../models/create-modelo.models';
 
+function isColorIncompleto(c: ColorDraftDTO): boolean {
+  return (
+    c.photos.length === 0 ||
+    c.precio === null ||
+    !(c.precio > 0) ||
+    c.costoActual === null ||
+    !(c.costoActual >= 0)
+  );
+}
+
+function serializeDraft(d: FormDraftState): string {
+  return JSON.stringify({
+    nombreModelo: d.nombreModelo.trim(),
+    idMarca: d.idMarca,
+    idCategoria: d.idCategoria,
+    idEstilo: d.idEstilo,
+    idGenero: d.idGenero,
+    idsTallasSelected: [...d.idsTallasSelected].sort((a, b) => a - b),
+    colores: d.coloresDraft
+      .filter((c) => c.isSelected)
+      .sort((a, b) => a.idColor - b.idColor)
+      .map((c) => ({
+        idColor: c.idColor,
+        codigo: (c.codigo || '').trim(),
+        precio: c.precio,
+        costoActual: c.costoActual,
+        fotos: c.photos.map((p) => p.url),
+        tieneArchivosNuevos: c.photos.some((p) => !!p.file),
+      })),
+  });
+}
+
 @Component({
   selector: 'app-nuevo-modelo-modal',
   standalone: true,
@@ -126,6 +158,12 @@ import {
                           class="w-full h-full"
                           [style.background-color]="colorDraft.codigoHex"
                         ></div>
+                      }
+                      @if (colorDraft.isSelected && isColorIncompleto(colorDraft)) {
+                        <span
+                          class="absolute -bottom-1 -right-1 w-3 h-3 bg-red-500 rounded-full ring-2 ring-white"
+                          title="Color incompleto: falta foto, costo o precio"
+                        ></span>
                       }
                     </button>
                   }
@@ -271,42 +309,6 @@ import {
                         />
                       </div>
 
-                      <!-- Precio / costo propios del color activo (vacío = usa el base del modelo) -->
-                      <div class="grid grid-cols-2 gap-3">
-                        <div>
-                          <label class="block text-[10px] font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                            COSTO COLOR
-                          </label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors text-center"
-                            [placeholder]="'Base ' + (formDraft().costoActual || 0)"
-                            [ngModel]="getActiveColorNumber('costoActual')"
-                            (ngModelChange)="onActiveColorNumberChange('costoActual', $event)"
-                            name="costoColor"
-                          />
-                        </div>
-                        <div>
-                          <label class="block text-[10px] font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                            PRECIO COLOR
-                          </label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors text-center"
-                            [placeholder]="'Base ' + (formDraft().precio || 0)"
-                            [ngModel]="getActiveColorNumber('precio')"
-                            (ngModelChange)="onActiveColorNumberChange('precio', $event)"
-                            name="precioColor"
-                          />
-                        </div>
-                      </div>
-                      <p class="mt-2 text-[10px] text-gray-400">
-                        Vacío = usa el precio/costo base del modelo
-                      </p>
                     </div>
                   }
                 }
@@ -326,7 +328,8 @@ import {
                     type="text"
                     class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors"
                     placeholder="Ingresa el nombre"
-                    [(ngModel)]="formDraft().nombreModelo"
+                    [ngModel]="formDraft().nombreModelo"
+                    (ngModelChange)="onNombreModeloChange($event)"
                     name="nombreModelo"
                   />
                 </div>
@@ -509,11 +512,17 @@ import {
                   </div>
                 </div>
 
-                <h2 class="md:col-span-2 text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1">Precio base</h2>
+                <h2 class="md:col-span-2 flex items-center gap-2 text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1">
+                  Costo y precio
+                  @if (activeColorName()) {
+                    <span class="w-3 h-3 rounded-full border border-gray-200 flex-shrink-0" [style.background-color]="activeColorHex()"></span>
+                    <span>· {{ activeColorName() }}</span>
+                  }
+                </h2>
                 <!-- Costo Actual -->
                 <div>
                   <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                    COSTO BASE (Bs.)
+                    COSTO (Bs.)
                   </label>
                   <input
                     type="number"
@@ -521,15 +530,17 @@ import {
                     min="0"
                     class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors"
                     placeholder="0.00"
-                    [(ngModel)]="formDraft().costoActual"
-                    name="costoActual"
+                    [ngModel]="getActiveColorNumber('costoActual')"
+                    (ngModelChange)="onActiveColorNumberChange('costoActual', $event)"
+                    [disabled]="formDraft().activeColorIdForUpload === null"
+                    name="costoColor"
                   />
                 </div>
 
                 <!-- Precio -->
                 <div>
                   <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                    PRECIO BASE (Bs.)
+                    PRECIO (Bs.)
                   </label>
                   <input
                     type="number"
@@ -537,9 +548,17 @@ import {
                     min="0"
                     class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors"
                     placeholder="0.00"
-                    [(ngModel)]="formDraft().precio"
-                    name="precio"
+                    [ngModel]="getActiveColorNumber('precio')"
+                    (ngModelChange)="onActiveColorNumberChange('precio', $event)"
+                    [disabled]="formDraft().activeColorIdForUpload === null"
+                    name="precioColor"
                   />
+                </div>
+                <div class="md:col-span-2 text-[11px] text-gray-500">
+                  @if (formDraft().activeColorIdForUpload === null) {
+                    <p class="mb-1">Selecciona o agrega un color para definir su costo y precio</p>
+                  }
+                  <p>Cada color tiene su propio costo y precio. Cambia de color arriba a la izquierda para editar otro.</p>
                 </div>
 
                 <!-- Colores Disponibles -->
@@ -666,26 +685,34 @@ import {
                   </div>
                 </div>
 
+                @if (formDraft().idEstilo === null || formDraft().idsTallasSelected.length === 0) {
+                  <p class="md:col-span-2 text-[11px] text-amber-600">
+                    Sin estilo o sin tallas, el modelo no podrá cargarse en drops ni venderse hasta completarlo.
+                  </p>
+                }
               </form>
             </div>
           </div>
 
           <!-- Botones de Acción -->
-          <div class="flex-none flex justify-end gap-3 border-t border-gray-100 px-6 py-3 bg-white">
+          <div class="flex-none flex items-center gap-2 md:gap-3 border-t border-gray-100 px-3 md:px-6 py-3 bg-white">
+            <p class="flex-1 min-w-0 text-[11px] text-gray-500 truncate md:whitespace-normal" [title]="estadoGuardado()">
+              {{ estadoGuardado() }}
+            </p>
             <button
               type="button"
-              class="px-3 md:px-8 py-3 text-xs md:text-sm font-medium text-gray-600 hover:text-black transition-colors tracking-wider"
+              class="flex-shrink-0 px-3 md:px-8 py-3 text-xs md:text-sm font-medium text-gray-600 hover:text-black transition-colors tracking-wider"
               (click)="onClose()"
             >
               CANCELAR
             </button>
             <button
               type="button"
-              class="px-3 md:px-8 py-3 bg-primary text-white text-xs md:text-sm font-bold tracking-wider hover:opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              [disabled]="!isFormValid() || saving()"
+              class="flex-shrink-0 px-3 md:px-8 py-3 bg-primary text-white text-xs md:text-sm font-bold tracking-wider hover:opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              [disabled]="!isFormValid() || !isDirty() || saving()"
               (click)="onSave()"
             >
-              {{ saving() ? 'GUARDANDO...' : 'GUARDAR MODELO' }}
+              {{ saving() ? 'GUARDANDO...' : modeloId() === null ? 'CREAR MODELO' : 'GUARDAR MODELO' }}
             </button>
           </div>
         }
@@ -886,8 +913,8 @@ export class NuevoModeloModalComponent {
             nombreColor: colorModelo.color.nombre,
             codigoHex: colorModelo.color.codigoHex,
             codigo: colorModelo.codigo || '',
-            precio: colorModelo.precio ?? null,
-            costoActual: colorModelo.costoActual ?? null,
+            precio: colorModelo.precio ?? modelo.precio ?? null,
+            costoActual: colorModelo.costoActual ?? modelo.costoActual ?? null,
             photos: fotos.map((url) => ({ file: null, url })),
             activePhotoIndex: 0,
             isSelected: true,
@@ -901,12 +928,14 @@ export class NuevoModeloModalComponent {
           costoActual: modelo.costoActual ?? 0,
           idMarca: modelo.marca.id,
           idCategoria: modelo.categoria.id,
-          idEstilo: modelo.estilo.id,
+          idEstilo: modelo.estilo?.id ?? null,
           idGenero: modelo.genero?.id ?? null,
           idsTallasSelected: Array.from(tallasIds),
           coloresDraft: coloresDraft,
           activeColorIdForUpload: coloresDraft.length > 0 ? coloresDraft[0].idColor : null,
         });
+        this.initialSnapshot.set(serializeDraft(this.formDraft()));
+        this.initialTallasCount.set(tallasIds.size);
         this.loading.set(false);
       },
       error: (err) => {
@@ -930,6 +959,17 @@ export class NuevoModeloModalComponent {
     coloresDraft: [],
     activeColorIdForUpload: null,
   });
+  initialSnapshot = signal<string | null>(null);
+  initialTallasCount = signal(0);
+
+  isDirty = computed(
+    () =>
+      this.modeloId() === null ||
+      this.initialSnapshot() === null ||
+      serializeDraft(this.formDraft()) !== this.initialSnapshot(),
+  );
+
+  readonly isColorIncompleto = isColorIncompleto;
 
   // Estado del drag & drop
   isDragging = signal<boolean>(false);
@@ -977,23 +1017,55 @@ export class NuevoModeloModalComponent {
     return color?.nombreColor || null;
   });
 
+  activeColorHex = computed(() => this.getActiveColorDraft()?.codigoHex ?? null);
+
   isFormValid = computed(() => {
     const draft = this.formDraft();
+    const selectedColors = draft.coloresDraft.filter((c) => c.isSelected);
     return (
       draft.nombreModelo.trim() !== '' &&
-      draft.precio > 0 &&
-      draft.costoActual >= 0 &&
-      draft.idEstilo !== null &&
-      draft.idGenero !== null &&
+      draft.idMarca !== null &&
       draft.idCategoria !== null &&
-      draft.idsTallasSelected.length > 0 &&
-      draft.coloresDraft.filter((c) => c.isSelected && c.photos.length > 0).length > 0 &&
-      draft.coloresDraft.every(
-        (c) =>
-          !c.isSelected ||
-          ((c.precio === null || c.precio > 0) && (c.costoActual === null || c.costoActual >= 0)),
-      )
+      selectedColors.length > 0 &&
+      selectedColors.every((c) => !isColorIncompleto(c)) &&
+      (this.modeloId() === null || this.initialTallasCount() === 0 || draft.idsTallasSelected.length > 0)
     );
+  });
+
+  estadoGuardado = computed(() => {
+    const draft = this.formDraft();
+    const faltantes: string[] = [];
+    if (!draft.nombreModelo.trim()) faltantes.push('nombre');
+    if (draft.idMarca === null) faltantes.push('marca');
+    if (draft.idCategoria === null) faltantes.push('categoría');
+
+    const selectedColors = draft.coloresDraft.filter((c) => c.isSelected);
+    if (selectedColors.length === 0) faltantes.push('color');
+    for (const color of selectedColors) {
+      if (!isColorIncompleto(color)) continue;
+      if (color.photos.length === 0) faltantes.push(`foto de ${color.nombreColor}`);
+      if (
+        color.precio === null ||
+        !(color.precio > 0) ||
+        color.costoActual === null ||
+        !(color.costoActual >= 0)
+      ) {
+        faltantes.push(`costo/precio de ${color.nombreColor}`);
+      }
+    }
+    if (
+      this.modeloId() !== null &&
+      this.initialTallasCount() > 0 &&
+      draft.idsTallasSelected.length === 0
+    ) {
+      faltantes.push('al menos una talla');
+    }
+
+    if (faltantes.length > 0) {
+      const extra = faltantes.length > 3 ? ` y ${faltantes.length - 3} más` : '';
+      return `Falta: ${faltantes.slice(0, 3).join(', ')}${extra}`;
+    }
+    return this.isDirty() ? 'Listo para guardar' : 'Sin cambios';
   });
 
   // Métodos de Drag & Drop
@@ -1092,6 +1164,10 @@ export class NuevoModeloModalComponent {
   }
 
   // Métodos de selección
+  onNombreModeloChange(nombreModelo: string) {
+    this.formDraft.update((d) => ({ ...d, nombreModelo }));
+  }
+
   selectEstilo(id: number) {
     this.formDraft.update((d) => ({ ...d, idEstilo: id }));
   }
@@ -1244,7 +1320,7 @@ export class NuevoModeloModalComponent {
     const activeId = this.formDraft().activeColorIdForUpload;
     if (!activeId) return;
 
-    // Vacío o inválido => null (hereda el valor base del modelo)
+    // Vacío o inválido => null (color incompleto hasta definir el valor)
     const parsed = value === null || value === '' ? NaN : Number(value);
     const normalized = Number.isFinite(parsed) ? parsed : null;
 
@@ -1626,7 +1702,7 @@ export class NuevoModeloModalComponent {
 
   // Guardar modelo
   onSave() {
-    if (!this.isFormValid()) return;
+    if (!this.isFormValid() || !this.isDirty() || this.saving()) return;
 
     this.saving.set(true);
 
@@ -1661,8 +1737,8 @@ export class NuevoModeloModalComponent {
           fotoUrl: uploadedPhotosByColor[index][0] || '',
           fotos: uploadedPhotosByColor[index],
           codigo: color.codigo || '',
-          precio: color.precio ?? null,
-          costoActual: color.costoActual ?? null,
+          precio: color.precio!,
+          costoActual: color.costoActual!,
         }));
 
         this.saveModeloToBackend(coloresPayload, draft, isEditMode);
@@ -1683,10 +1759,15 @@ export class NuevoModeloModalComponent {
     draft: FormDraftState,
     isEditMode: boolean,
   ) {
+    // La validación garantiza que todos los colores seleccionados tengan importes explícitos.
+    const selectedColors = draft.coloresDraft.filter((color) => color.isSelected);
+    const colorMenorPrecio = selectedColors.reduce((menor, color) =>
+      color.precio! < menor.precio! ? color : menor,
+    );
     const payload: CreateModeloPayloadDTO = {
       nombreModelo: draft.nombreModelo,
-      precio: draft.precio,
-      costoActual: draft.costoActual,
+      precio: colorMenorPrecio.precio!,
+      costoActual: colorMenorPrecio.costoActual!,
       idMarca: draft.idMarca!,
       idCategoria: draft.idCategoria!,
       idEstilo: draft.idEstilo!,
