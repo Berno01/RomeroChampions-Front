@@ -285,6 +285,14 @@ export class ProductDetailModalComponent implements OnChanges {
   onSelectColor(color: ColorDTO) {
     this.selectedColor.set(color);
     this.selectedSize.set(null);
+    // Cada color puede tener su propio precio
+    this.applyColorPrice(color);
+  }
+
+  private applyColorPrice(color: ColorDTO | null) {
+    const precio = color?.precio ?? this.product()?.precio ?? 0;
+    this.customPrice.set(precio);
+    this.priceInput.set(precio.toFixed(2));
   }
 
   onSelectSize(talla: TallaDTO) {
@@ -348,9 +356,8 @@ export class ProductDetailModalComponent implements OnChanges {
           this.product.set(data);
           const initialColor = data.colores?.[0] ?? null;
           this.selectedColor.set(initialColor);
-          // Setear el precio automáticamente desde el backend
-          this.customPrice.set(data.precio || 0);
-          this.priceInput.set((data.precio || 0).toFixed(2));
+          // Setear el precio automáticamente desde el backend (precio del color seleccionado)
+          this.applyColorPrice(initialColor);
           this.loading.set(false);
         },
         error: (err) => {

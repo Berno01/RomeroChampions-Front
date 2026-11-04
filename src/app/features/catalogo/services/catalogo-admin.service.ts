@@ -105,6 +105,8 @@ export class CatalogoAdminService {
                 fotoUrl: fotos[0] || color.foto_url || color.fotoUrl || '',
                 color: color.color,
                 codigo: color.codigo,
+                precio: color.precio ?? null,
+                precioEfectivo: color.precio_efectivo ?? color.precioEfectivo ?? color.precio ?? modelo.precio ?? 0,
                 variantes: color.variantes,
               };
             }),
@@ -139,6 +141,9 @@ export class CatalogoAdminService {
             '',
           color: color.color,
           codigo: color.codigo,
+          precio: color.precio ?? null,
+          costoActual: color.costoActual ?? color.costo_actual ?? null,
+          precioEfectivo: color.precio_efectivo ?? color.precioEfectivo ?? color.precio ?? modelo.precio ?? 0,
           variantes: color.variantes,
         })),
       })),

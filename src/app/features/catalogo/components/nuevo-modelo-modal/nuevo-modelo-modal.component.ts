@@ -38,606 +38,655 @@ import {
   template: `
     <!-- Backdrop con blur -->
     <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 md:p-0"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
       (click)="onBackdropClick($event)"
     >
       <!-- Modal Container -->
       <div
-        class="relative bg-white w-full h-full md:w-[90vw] md:h-[90vh] shadow-2xl flex flex-col md:flex-row overflow-hidden"
+        class="relative bg-white w-full h-[100dvh] md:w-[min(1200px,95vw)] md:h-[92vh] shadow-2xl flex flex-col overflow-hidden"
         (click)="$event.stopPropagation()"
       >
-        <!-- Botón Cerrar (X) -->
-        <button
-          class="absolute top-3 right-3 md:top-6 md:right-6 text-gray-400 hover:text-black transition-colors z-10 bg-white rounded-full p-1 md:p-0"
-          (click)="onClose()"
-        >
-          <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M6 18L18 6M6 6l12 12"
-            ></path>
-          </svg>
-        </button>
+        <header class="flex-none flex items-center justify-between gap-4 px-6 py-4 border-b">
+          <h1
+            class="text-xl md:text-2xl font-serif"
+            style="font-family: 'Playfair Display', serif"
+          >
+            {{ modeloId() !== null ? 'EDITAR MODELO' : 'NUEVO MODELO' }}
+          </h1>
+          <!-- Botón Cerrar (X) -->
+          <button
+            class="text-gray-400 hover:text-black transition-colors bg-white rounded-full p-1"
+            (click)="onClose()"
+          >
+            <svg class="w-5 h-5 md:w-6 md:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M6 18L18 6M6 6l12 12"
+              ></path>
+            </svg>
+          </button>
+        </header>
 
         @if (loading()) {
-          <div class="w-full h-full flex flex-col items-center justify-center bg-white z-20">
+          <div class="flex-1 min-h-0 flex flex-col items-center justify-center bg-white z-20">
             <div
               class="h-12 w-12 border-4 border-gray-200 border-t-primary rounded-full animate-spin mb-4"
             ></div>
             <p class="text-gray-500 font-medium tracking-wider text-sm">CARGANDO MODELO...</p>
           </div>
         } @else {
-          <!-- Columna Izquierda: Uploader de Foto -->
-          <div class="w-full md:w-1/2 bg-gray-50 p-6 md:p-12 flex flex-col order-1 md:order-1">
-            <div class="flex-1 flex flex-col justify-center items-center">
-              <!-- Área de Preview Grande -->
-              @if (activeColorPreview()) {
-                <div
-                  class="w-48 md:w-64 aspect-[3/4] bg-white border-2 border-gray-200 mb-4 overflow-hidden relative group"
-                  [class.border-black]="isDragging()"
-                  (dragover)="onDragOver($event)"
-                  (dragleave)="onDragLeave($event)"
-                  (drop)="onDrop($event)"
-                >
-                  <img
-                    [src]="activeColorPreview()!"
-                    alt="Preview"
-                    class="w-full h-full object-cover"
-                  />
-
-                  <!-- Botón eliminar foto (aparece al hover) -->
-                  <button
-                    type="button"
-                    class="absolute top-4 right-4 bg-red-500 text-white p-3 rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300 hover:bg-red-600 hover:scale-110 shadow-lg"
-                    (click)="removeActivePhoto()"
-                    title="Eliminar foto"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                      ></path>
-                    </svg>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  class="mb-4 px-4 py-2 border border-gray-300 text-xs font-bold tracking-wider text-gray-700 hover:border-black hover:text-black transition-colors"
-                  (click)="fileInput.click()"
-                >
-                  + AGREGAR MÁS FOTOS
-                </button>
-
-                <!-- Input de Código para el color activo -->
-                @if (activeColorName()) {
-                  <div class="w-48 md:w-64 mb-4">
-                    <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                      CÓDIGO PARA {{ activeColorName()?.toUpperCase() }}
-                    </label>
-                    <input
-                      type="text"
-                      class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm transition-colors text-center"
-                      placeholder="Ej: MOD-001-ROJO"
-                      [ngModel]="getActiveColorCodigo()"
-                      (ngModelChange)="onActiveColorCodigoChange($event)"
-                      name="codigoColor"
-                    />
-                  </div>
-                }
-              } @else {
-                <!-- Drag & Drop Area -->
-                <div
-                  class="w-48 md:w-64 aspect-[3/4] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center mb-4 md:mb-6 cursor-pointer hover:border-black transition-colors relative"
-                  [class.border-black]="isDragging()"
-                  (click)="fileInput.click()"
-                  (dragover)="onDragOver($event)"
-                  (dragleave)="onDragLeave($event)"
-                  (drop)="onDrop($event)"
-                >
-                  <svg
-                    class="w-12 h-12 md:w-16 md:h-16 text-gray-300 mb-3 md:mb-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="1.5"
-                      d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-                    ></path>
-                  </svg>
-                  <p
-                    class="text-xs md:text-sm font-bold text-gray-400 mb-2 tracking-wider text-center px-2"
-                  >
-                    ARRASTRA PARA GUARDAR TUS FOTOS
-                  </p>
-                  <p class="text-xs text-gray-300">JPG, PNG, WEBP (MAX 10MB)</p>
-
-                  @if (activeColorName()) {
-                    <div class="absolute bottom-4 left-0 right-0 text-center">
-                      <p class="text-xs text-gray-500">
-                        Subiendo foto para:
-                        <span class="font-bold text-black">{{ activeColorName() }}</span>
-                      </p>
-                    </div>
-                  }
-                </div>
-              }
-
-              <!-- Input oculto para seleccionar archivo -->
-              <input
-                #fileInput
-                type="file"
-                class="hidden"
-                accept="image/jpeg,image/png,image/webp"
-                multiple
-                (change)="onFileSelected($event)"
-              />
-
-              @if (activeColorPhotos().length > 0) {
-                <div class="mt-3 w-48 md:w-64">
-                  <p class="text-[10px] text-gray-400 mb-2 tracking-wider text-center">
-                    GALERÍA DEL COLOR
-                  </p>
-                  <div class="flex gap-2 overflow-x-auto pb-1 justify-center">
-                    @for (photo of activeColorPhotos(); track $index) {
-                      <button
-                        type="button"
-                        class="w-12 h-14 border-2 flex-shrink-0 overflow-hidden"
-                        [class.border-black]="activeColorPhotoIndex() === $index"
-                        [class.border-gray-200]="activeColorPhotoIndex() !== $index"
-                        (click)="setActivePhotoIndex($index)"
-                      >
-                        <img [src]="photo.url" alt="Foto" class="w-full h-full object-cover" />
-                      </button>
-                    }
-                  </div>
-                </div>
-              }
-
-              <!-- Miniaturas de Colores (Navegación entre fotos) -->
-              <div class="flex gap-2 md:gap-3 flex-wrap justify-center">
-                @for (colorDraft of formDraft().coloresDraft; track colorDraft.idColor) {
-                  <button
-                    class="relative w-12 h-12 md:w-16 md:h-16 rounded border-2 transition-all duration-300 ease-out"
-                    [class.border-black]="formDraft().activeColorIdForUpload === colorDraft.idColor"
-                    [class.border-gray-200]="
-                      formDraft().activeColorIdForUpload !== colorDraft.idColor
-                    "
-                    [class.scale-125]="formDraft().activeColorIdForUpload === colorDraft.idColor"
-                    [class.shadow-xl]="formDraft().activeColorIdForUpload === colorDraft.idColor"
-                    [class.ring-4]="formDraft().activeColorIdForUpload === colorDraft.idColor"
-                    [class.ring-black/20]="
-                      formDraft().activeColorIdForUpload === colorDraft.idColor
-                    "
-                    [class.z-10]="formDraft().activeColorIdForUpload === colorDraft.idColor"
-                    (click)="setActiveColorForUpload(colorDraft.idColor)"
-                    [title]="
-                      colorDraft.nombreColor +
-                      (hasPhotos(colorDraft) ? ' - Fotos cargadas' : ' - Sin fotos')
-                    "
-                  >
-                    @if (getColorCoverUrl(colorDraft)) {
-                      <img
-                        [src]="getColorCoverUrl(colorDraft)!"
-                        alt="Preview"
-                        class="w-full h-full object-cover"
-                      />
-                      <!-- Badge checkmark en fotos existentes -->
-                      <div
-                        class="absolute -top-1 -right-1 bg-green-500 text-white rounded-full w-5 h-5 flex items-center justify-center shadow-md"
-                      >
-                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
-                          <path
-                            fill-rule="evenodd"
-                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                            clip-rule="evenodd"
-                          ></path>
-                        </svg>
-                      </div>
-                    } @else {
-                      <div
-                        class="w-full h-full"
-                        [style.background-color]="colorDraft.codigoHex"
-                      ></div>
-                    }
-                  </button>
-                }
-              </div>
-
-              <!-- Indicador del color activo -->
-              @if (activeColorName()) {
-                <div class="mt-6 text-center animate-fade-in">
-                  <p class="text-xs text-gray-400 tracking-wider">COLOR SELECCIONADO</p>
-                  <p class="text-lg font-bold text-black mt-1">{{ activeColorName() }}</p>
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Columna Derecha: Formulario -->
-          <div class="w-full md:w-1/2 p-6 md:p-12 overflow-y-auto order-2 md:order-2">
-            <h1
-              class="text-2xl md:text-4xl font-serif mb-6 md:mb-8"
-              style="font-family: 'Playfair Display', serif"
-            >
-              {{ modeloId() !== null ? 'EDITAR MODELO' : 'NUEVO MODELO' }}
-            </h1>
-
-            <form class="space-y-4 md:space-y-6">
-              <!-- Marca -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                  MARCA
-                </label>
-                <div class="flex gap-2 items-center">
-                  <select
-                    class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
-                    [ngModel]="formDraft().idMarca"
-                    (ngModelChange)="onMarcaSelected($event)"
-                    name="idMarca"
-                  >
-                    <option [ngValue]="null" disabled>SELECCIONA UNA MARCA</option>
-                    <option [ngValue]="'CREATE_NEW'" class="font-bold">
-                      + CREAR NUEVA MARCA...
-                    </option>
-                    @for (marca of opciones().marcas; track marca.id) {
-                      <option [ngValue]="marca.id">{{ marca.nombre }}</option>
-                    }
-                  </select>
-                  @if (isValidId(formDraft().idMarca)) {
+          <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
+            <!-- Columna de medios -->
+            <div class="w-full md:w-[38%] lg:w-[34%] flex-shrink-0 md:min-h-0 bg-gray-50 p-4 md:p-6 md:overflow-y-auto">
+              <div class="flex flex-col justify-start items-center gap-3">
+                <!-- Miniaturas de Colores (Navegación entre fotos) -->
+                <div class="flex gap-2 overflow-x-auto p-2 pb-1 w-full flex-shrink-0">
+                  @for (colorDraft of formDraft().coloresDraft; track colorDraft.idColor) {
                     <button
-                      type="button"
-                      class="text-gray-400 hover:text-black p-1"
-                      (click)="onEditMarca(formDraft().idMarca!)"
-                      title="Editar marca"
+                      class="relative w-12 h-12 flex-shrink-0 rounded border-2 transition-all duration-300 ease-out"
+                      [class.border-black]="formDraft().activeColorIdForUpload === colorDraft.idColor"
+                      [class.border-gray-200]="
+                        formDraft().activeColorIdForUpload !== colorDraft.idColor
+                      "
+                      [class.scale-125]="formDraft().activeColorIdForUpload === colorDraft.idColor"
+                      [class.shadow-xl]="formDraft().activeColorIdForUpload === colorDraft.idColor"
+                      [class.ring-4]="formDraft().activeColorIdForUpload === colorDraft.idColor"
+                      [class.ring-black/20]="
+                        formDraft().activeColorIdForUpload === colorDraft.idColor
+                      "
+                      [class.z-10]="formDraft().activeColorIdForUpload === colorDraft.idColor"
+                      (click)="setActiveColorForUpload(colorDraft.idColor)"
+                      [title]="
+                        colorDraft.nombreColor +
+                        (hasPhotos(colorDraft) ? ' - Fotos cargadas' : ' - Sin fotos')
+                      "
                     >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                        ></path>
-                      </svg>
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <!-- Nombre del Modelo -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                  NOMBRE DEL MODELO
-                </label>
-                <input
-                  type="text"
-                  class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm transition-colors"
-                  placeholder="Ingresa el nombre"
-                  [(ngModel)]="formDraft().nombreModelo"
-                  name="nombreModelo"
-                />
-              </div>
-
-              <!-- Colores Disponibles -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-3">
-                  COLORES DISPONIBLES
-                </label>
-                <div class="flex gap-3 items-center flex-wrap">
-                  @for (color of opciones().colores; track color.id) {
-                    <div class="relative group">
-                      <button
-                        type="button"
-                        class="w-10 h-10 rounded-full border-4 transition-all relative"
-                        [style.background-color]="color.codigoHex"
-                        [class.border-black]="isColorSelected(color.id)"
-                        [class.border-transparent]="!isColorSelected(color.id)"
-                        (click)="toggleColor(color)"
-                        [title]="color.nombre + ' (' + color.codigoHex + ')'"
-                      >
-                        @if (isColorSelected(color.id)) {
-                          <svg
-                            class="absolute inset-0 m-auto w-5 h-5 text-white drop-shadow-md"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                          >
+                      @if (getColorCoverUrl(colorDraft)) {
+                        <img
+                          [src]="getColorCoverUrl(colorDraft)!"
+                          alt="Preview"
+                          class="w-full h-full object-cover"
+                        />
+                        <!-- Badge checkmark en fotos existentes -->
+                        <div
+                          class="absolute -top-1 -right-1 bg-green-500 text-white rounded-full w-5 h-5 flex items-center justify-center shadow-md"
+                        >
+                          <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                             <path
                               fill-rule="evenodd"
                               d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
                               clip-rule="evenodd"
                             ></path>
                           </svg>
-                        }
-                      </button>
-                      <button
-                        type="button"
-                        class="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-black z-10"
-                        (click)="$event.stopPropagation(); onEditColor(color.id)"
-                        title="Editar color"
-                      >
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                          ></path>
-                        </svg>
-                      </button>
-                    </div>
+                        </div>
+                      } @else {
+                        <div
+                          class="w-full h-full"
+                          [style.background-color]="colorDraft.codigoHex"
+                        ></div>
+                      }
+                    </button>
                   }
-
-                  <!-- Botón + para agregar color -->
-                  <button
-                    type="button"
-                    class="w-10 h-10 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-black hover:text-black transition-all"
-                    (click)="onCreateColor()"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 4v16m8-8H4"
-                      ></path>
-                    </svg>
-                  </button>
                 </div>
-              </div>
 
-              <!-- Costo Actual -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                  COSTO ACTUAL (Bs.)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm transition-colors"
-                  placeholder="0.00"
-                  [(ngModel)]="formDraft().costoActual"
-                  name="costoActual"
-                />
-              </div>
+                <!-- Indicador del color activo -->
+                @if (activeColorName()) {
+                  <div class="w-full flex items-center justify-center gap-2 min-w-0 animate-fade-in">
+                    <p class="text-[10px] text-gray-400 tracking-wider flex-shrink-0">COLOR SELECCIONADO</p>
+                    <p class="text-xs font-bold text-black truncate">{{ activeColorName() }}</p>
+                  </div>
+                }
 
-              <!-- Precio -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                  PRECIO (Bs.)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm transition-colors"
-                  placeholder="0.00"
-                  [(ngModel)]="formDraft().precio"
-                  name="precio"
-                />
-              </div>
-
-              <!-- Categoría -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                  CATEGORÍA
-                </label>
-                <div class="flex gap-2 items-center">
-                  <select
-                    class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
-                    [ngModel]="formDraft().idCategoria"
-                    (ngModelChange)="onCategoriaSelected($event)"
-                    name="idCategoria"
+                <!-- Área de Preview Grande -->
+                @if (activeColorPreview()) {
+                  <div
+                    class="w-full max-w-[200px] md:max-w-[280px] mx-auto aspect-[3/4] bg-white border-2 border-gray-200 flex-shrink-0 overflow-hidden relative group"
+                    [class.border-black]="isDragging()"
+                    (dragover)="onDragOver($event)"
+                    (dragleave)="onDragLeave($event)"
+                    (drop)="onDrop($event)"
                   >
-                    <option [ngValue]="null" disabled>SELECCIONA UNA CATEGORÍA</option>
-                    <option [ngValue]="'CREATE_NEW'" class="font-bold">
-                      + CREAR NUEVA CATEGORÍA...
-                    </option>
-                    @for (cat of opciones().categorias; track cat.id) {
-                      <option [ngValue]="cat.id">{{ cat.nombre }}</option>
-                    }
-                  </select>
-                  @if (isValidId(formDraft().idCategoria)) {
+                    <img
+                      [src]="activeColorPreview()!"
+                      alt="Preview"
+                      class="w-full h-full object-cover"
+                    />
+
+                    <!-- Botón eliminar foto: visible en touch, al hover en desktop -->
                     <button
                       type="button"
-                      class="text-gray-400 hover:text-black p-1"
-                      (click)="onEditCategoria(formDraft().idCategoria!)"
-                      title="Editar categoría"
+                      class="absolute top-3 right-3 bg-red-500 text-white p-2 md:p-3 rounded-full opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-all duration-300 hover:bg-red-600 [@media(hover:hover)]:hover:scale-110 shadow-lg"
+                      (click)="removeActivePhoto()"
+                      title="Eliminar foto"
                     >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path
                           stroke-linecap="round"
                           stroke-linejoin="round"
                           stroke-width="2"
-                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
                         ></path>
                       </svg>
                     </button>
-                  }
-                </div>
-              </div>
-
-              <!-- Estilo / Fit -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-3">
-                  ESTILO / FIT
-                </label>
-                <div class="flex gap-3 items-center flex-wrap">
-                  @for (estilo of opciones().estilos; track estilo.id) {
-                    <div class="relative group">
-                      <button
-                        type="button"
-                        class="px-6 py-2 text-xs font-bold tracking-wider transition-all"
-                        [class.bg-primary]="formDraft().idEstilo === estilo.id"
-                        [class.text-white]="formDraft().idEstilo === estilo.id"
-                        [class.bg-white]="formDraft().idEstilo !== estilo.id"
-                        [class.text-black]="formDraft().idEstilo !== estilo.id"
-                        [class.border]="formDraft().idEstilo !== estilo.id"
-                        [class.border-gray-300]="formDraft().idEstilo !== estilo.id"
-                        (click)="selectEstilo(estilo.id)"
-                      >
-                        {{ estilo.nombre.toUpperCase() }}
-                      </button>
-                      <button
-                        type="button"
-                        class="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-black z-10"
-                        (click)="$event.stopPropagation(); onEditEstilo(estilo.id)"
-                        title="Editar estilo"
-                      >
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                          ></path>
-                        </svg>
-                      </button>
-                    </div>
-                  }
-
-                  <!-- Botón + para crear nuevo estilo -->
-                  <button
-                    type="button"
-                    class="w-12 h-12 border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-primary hover:text-primary transition-all"
-                    (click)="openMiniModalEstilo()"
-                    title="Crear nuevo estilo"
+                  </div>
+                } @else {
+                  <!-- Drag & Drop Area -->
+                  <div
+                    class="w-full max-w-[200px] md:max-w-[280px] mx-auto aspect-[3/4] border-2 border-dashed border-gray-300 flex flex-col items-center justify-center flex-shrink-0 cursor-pointer hover:border-black transition-colors relative"
+                    [class.border-black]="isDragging()"
+                    (click)="fileInput.click()"
+                    (dragover)="onDragOver($event)"
+                    (dragleave)="onDragLeave($event)"
+                    (drop)="onDrop($event)"
                   >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 4v16m8-8H4"
-                      ></path>
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Género -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
-                  GÉNERO
-                </label>
-                <div class="flex gap-2 items-center">
-                  <select
-                    class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm bg-transparent transition-colors"
-                    [ngModel]="formDraft().idGenero"
-                    (ngModelChange)="onGeneroSelected($event)"
-                    name="idGenero"
-                  >
-                    <option [ngValue]="null" disabled>SELECCIONA UN GÉNERO</option>
-                    <option [ngValue]="'CREATE_NEW'" class="font-bold">
-                      + CREAR NUEVO GÉNERO...
-                    </option>
-                    @for (genero of opciones().generos; track genero.id) {
-                      <option [ngValue]="genero.id">{{ genero.nombre.toUpperCase() }}</option>
-                    }
-                  </select>
-                  @if (isValidId(formDraft().idGenero)) {
-                    <button
-                      type="button"
-                      class="text-gray-400 hover:text-black p-1"
-                      (click)="onEditGenero(formDraft().idGenero!)"
-                      title="Editar género"
+                    <svg
+                      class="w-12 h-12 md:w-16 md:h-16 text-gray-300 mb-3 md:mb-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
                     >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-width="2"
-                          d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                        ></path>
-                      </svg>
-                    </button>
-                  }
-                </div>
-              </div>
-
-              <!-- Tallas Disponibles -->
-              <div>
-                <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-3">
-                  TALLAS DISPONIBLES
-                </label>
-                <div class="flex gap-3 items-center flex-wrap">
-                  @for (talla of opciones().tallas; track talla.id) {
-                    <div class="relative group">
-                      <button
-                        type="button"
-                        class="w-12 h-12 text-sm font-bold transition-all"
-                        [class.bg-primary]="isTallaSelected(talla.id)"
-                        [class.text-white]="isTallaSelected(talla.id)"
-                        [class.bg-white]="!isTallaSelected(talla.id)"
-                        [class.text-black]="!isTallaSelected(talla.id)"
-                        [class.border]="!isTallaSelected(talla.id)"
-                        [class.border-gray-300]="!isTallaSelected(talla.id)"
-                        (click)="toggleTalla(talla.id)"
-                      >
-                        {{ talla.nombre }}
-                      </button>
-                      <button
-                        type="button"
-                        class="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-black z-10"
-                        (click)="$event.stopPropagation(); onEditTalla(talla.id)"
-                        title="Editar talla"
-                      >
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
-                          ></path>
-                        </svg>
-                      </button>
-                    </div>
-                  }
-
-                  <!-- Botón + para agregar talla -->
-                  <button
-                    type="button"
-                    class="w-12 h-12 border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-black hover:text-black transition-all"
-                    (click)="onCreateTalla()"
-                  >
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         stroke-linecap="round"
                         stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 4v16m8-8H4"
+                        stroke-width="1.5"
+                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
                       ></path>
                     </svg>
-                  </button>
-                </div>
-              </div>
-            </form>
+                    <p
+                      class="text-xs md:text-sm font-bold text-gray-400 mb-2 tracking-wider text-center px-2"
+                    >
+                      ARRASTRA PARA GUARDAR TUS FOTOS
+                    </p>
+                    <p class="text-xs text-gray-300">JPG, PNG, WEBP (MAX 10MB)</p>
 
-            <!-- Botones de Acción -->
-            <div class="flex justify-end gap-4 mt-12 pt-6 border-t border-gray-100">
-              <button
-                type="button"
-                class="px-8 py-3 text-sm font-medium text-gray-600 hover:text-black transition-colors tracking-wider"
-                (click)="onClose()"
-              >
-                CANCELAR
-              </button>
-              <button
-                type="button"
-                class="px-8 py-3 bg-primary text-white text-sm font-bold tracking-wider hover:opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                [disabled]="!isFormValid() || saving()"
-                (click)="onSave()"
-              >
-                {{ saving() ? 'GUARDANDO...' : 'GUARDAR MODELO' }}
-              </button>
+                    @if (activeColorName()) {
+                      <div class="absolute bottom-4 left-0 right-0 text-center">
+                        <p class="text-xs text-gray-500">
+                          Subiendo foto para:
+                          <span class="font-bold text-black">{{ activeColorName() }}</span>
+                        </p>
+                      </div>
+                    }
+                  </div>
+                }
+
+                <!-- Input oculto para seleccionar archivo -->
+                <input
+                  #fileInput
+                  type="file"
+                  class="hidden"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  (change)="onFileSelected($event)"
+                />
+
+                @if (activeColorPhotos().length > 0) {
+                  <div class="w-full">
+                    <p class="text-[10px] text-gray-400 mb-2 tracking-wider text-center">
+                      GALERÍA DEL COLOR
+                    </p>
+                    <div class="flex gap-2 overflow-x-auto pb-1">
+                      @for (photo of activeColorPhotos(); track $index) {
+                        <button
+                          type="button"
+                          class="w-12 h-14 border-2 flex-shrink-0 overflow-hidden"
+                          [class.border-black]="activeColorPhotoIndex() === $index"
+                          [class.border-gray-200]="activeColorPhotoIndex() !== $index"
+                          (click)="setActivePhotoIndex($index)"
+                        >
+                          <img [src]="photo.url" alt="Foto" class="w-full h-full object-cover" />
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+                @if (activeColorPreview()) {
+                  <button
+                    type="button"
+                    class="px-3 py-2 w-full border border-gray-300 text-xs font-bold tracking-wider text-gray-700 hover:border-black hover:text-black transition-colors"
+                    (click)="fileInput.click()"
+                  >
+                    + AGREGAR MÁS FOTOS
+                  </button>
+                }
+
+                <!-- Input de Código para el color activo -->
+                @if (activeColorPreview()) {
+                  @if (activeColorName()) {
+                    <div class="bg-white border rounded p-3 w-full">
+                      <h2 class="text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1 mb-3">Datos del color</h2>
+                      <div class="mb-3">
+                        <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                          CÓDIGO PARA {{ activeColorName()?.toUpperCase() }}
+                        </label>
+                        <input
+                          type="text"
+                          class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors text-center"
+                          placeholder="Ej: MOD-001-ROJO"
+                          [ngModel]="getActiveColorCodigo()"
+                          (ngModelChange)="onActiveColorCodigoChange($event)"
+                          name="codigoColor"
+                        />
+                      </div>
+
+                      <!-- Precio / costo propios del color activo (vacío = usa el base del modelo) -->
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-[10px] font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                            COSTO COLOR
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors text-center"
+                            [placeholder]="'Base ' + (formDraft().costoActual || 0)"
+                            [ngModel]="getActiveColorNumber('costoActual')"
+                            (ngModelChange)="onActiveColorNumberChange('costoActual', $event)"
+                            name="costoColor"
+                          />
+                        </div>
+                        <div>
+                          <label class="block text-[10px] font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                            PRECIO COLOR
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors text-center"
+                            [placeholder]="'Base ' + (formDraft().precio || 0)"
+                            [ngModel]="getActiveColorNumber('precio')"
+                            (ngModelChange)="onActiveColorNumberChange('precio', $event)"
+                            name="precioColor"
+                          />
+                        </div>
+                      </div>
+                      <p class="mt-2 text-[10px] text-gray-400">
+                        Vacío = usa el precio/costo base del modelo
+                      </p>
+                    </div>
+                  }
+                }
+              </div>
             </div>
+
+            <!-- Columna de formulario -->
+            <div class="w-full md:w-auto flex-none md:flex-1 min-w-0 md:min-h-0 md:overflow-y-auto p-4 md:p-6">
+              <form class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                <h2 class="md:col-span-2 text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1">Información general</h2>
+                <!-- Nombre del Modelo -->
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                    NOMBRE DEL MODELO
+                  </label>
+                  <input
+                    type="text"
+                    class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors"
+                    placeholder="Ingresa el nombre"
+                    [(ngModel)]="formDraft().nombreModelo"
+                    name="nombreModelo"
+                  />
+                </div>
+
+                <!-- Marca -->
+                <div>
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                    MARCA
+                  </label>
+                  <div class="flex gap-2 items-center">
+                    <select
+                      class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm bg-transparent transition-colors"
+                      [ngModel]="formDraft().idMarca"
+                      (ngModelChange)="onMarcaSelected($event)"
+                      name="idMarca"
+                    >
+                      <option [ngValue]="null" disabled>SELECCIONA UNA MARCA</option>
+                      <option [ngValue]="'CREATE_NEW'" class="font-bold">
+                        + CREAR NUEVA MARCA...
+                      </option>
+                      @for (marca of opciones().marcas; track marca.id) {
+                        <option [ngValue]="marca.id">{{ marca.nombre }}</option>
+                      }
+                    </select>
+                    @if (isValidId(formDraft().idMarca)) {
+                      <button
+                        type="button"
+                        class="text-gray-400 hover:text-black p-1"
+                        (click)="onEditMarca(formDraft().idMarca!)"
+                        title="Editar marca"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                          ></path>
+                        </svg>
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Categoría -->
+                <div>
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                    CATEGORÍA
+                  </label>
+                  <div class="flex gap-2 items-center">
+                    <select
+                      class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm bg-transparent transition-colors"
+                      [ngModel]="formDraft().idCategoria"
+                      (ngModelChange)="onCategoriaSelected($event)"
+                      name="idCategoria"
+                    >
+                      <option [ngValue]="null" disabled>SELECCIONA UNA CATEGORÍA</option>
+                      <option [ngValue]="'CREATE_NEW'" class="font-bold">
+                        + CREAR NUEVA CATEGORÍA...
+                      </option>
+                      @for (cat of opciones().categorias; track cat.id) {
+                        <option [ngValue]="cat.id">{{ cat.nombre }}</option>
+                      }
+                    </select>
+                    @if (isValidId(formDraft().idCategoria)) {
+                      <button
+                        type="button"
+                        class="text-gray-400 hover:text-black p-1"
+                        (click)="onEditCategoria(formDraft().idCategoria!)"
+                        title="Editar categoría"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                          ></path>
+                        </svg>
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Estilo / Fit -->
+                <div>
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-3">
+                    ESTILO / FIT
+                  </label>
+                  <div class="flex gap-3 items-center flex-wrap">
+                    @for (estilo of opciones().estilos; track estilo.id) {
+                      <div class="relative group">
+                        <button
+                          type="button"
+                          class="px-6 py-2 text-xs font-bold tracking-wider transition-all"
+                          [class.bg-primary]="formDraft().idEstilo === estilo.id"
+                          [class.text-white]="formDraft().idEstilo === estilo.id"
+                          [class.bg-white]="formDraft().idEstilo !== estilo.id"
+                          [class.text-black]="formDraft().idEstilo !== estilo.id"
+                          [class.border]="formDraft().idEstilo !== estilo.id"
+                          [class.border-gray-300]="formDraft().idEstilo !== estilo.id"
+                          (click)="selectEstilo(estilo.id)"
+                        >
+                          {{ estilo.nombre.toUpperCase() }}
+                        </button>
+                        <button
+                          type="button"
+                          class="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-black z-10"
+                          (click)="$event.stopPropagation(); onEditEstilo(estilo.id)"
+                          title="Editar estilo"
+                        >
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                            ></path>
+                          </svg>
+                        </button>
+                      </div>
+                    }
+
+                    <!-- Botón + para crear nuevo estilo -->
+                    <button
+                      type="button"
+                      class="w-12 h-12 border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-primary hover:text-primary transition-all"
+                      (click)="openMiniModalEstilo()"
+                      title="Crear nuevo estilo"
+                    >
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M12 4v16m8-8H4"
+                        ></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Género -->
+                <div>
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                    GÉNERO
+                  </label>
+                  <div class="flex gap-2 items-center">
+                    <select
+                      class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm bg-transparent transition-colors"
+                      [ngModel]="formDraft().idGenero"
+                      (ngModelChange)="onGeneroSelected($event)"
+                      name="idGenero"
+                    >
+                      <option [ngValue]="null" disabled>SELECCIONA UN GÉNERO</option>
+                      <option [ngValue]="'CREATE_NEW'" class="font-bold">
+                        + CREAR NUEVO GÉNERO...
+                      </option>
+                      @for (genero of opciones().generos; track genero.id) {
+                        <option [ngValue]="genero.id">{{ genero.nombre.toUpperCase() }}</option>
+                      }
+                    </select>
+                    @if (isValidId(formDraft().idGenero)) {
+                      <button
+                        type="button"
+                        class="text-gray-400 hover:text-black p-1"
+                        (click)="onEditGenero(formDraft().idGenero!)"
+                        title="Editar género"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                          ></path>
+                        </svg>
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <h2 class="md:col-span-2 text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1">Precio base</h2>
+                <!-- Costo Actual -->
+                <div>
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                    COSTO BASE (Bs.)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors"
+                    placeholder="0.00"
+                    [(ngModel)]="formDraft().costoActual"
+                    name="costoActual"
+                  />
+                </div>
+
+                <!-- Precio -->
+                <div>
+                  <label class="block text-xs font-semibold tracking-[0.15em] text-gray-400 mb-2">
+                    PRECIO BASE (Bs.)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm transition-colors"
+                    placeholder="0.00"
+                    [(ngModel)]="formDraft().precio"
+                    name="precio"
+                  />
+                </div>
+
+                <!-- Colores Disponibles -->
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1 mb-3">
+                    COLORES DISPONIBLES
+                  </label>
+                  <div class="flex gap-3 items-center flex-wrap">
+                    @for (color of opciones().colores; track color.id) {
+                      <div class="relative group">
+                        <button
+                          type="button"
+                          class="w-10 h-10 rounded-full border-4 transition-all relative"
+                          [style.background-color]="color.codigoHex"
+                          [class.border-black]="isColorSelected(color.id)"
+                          [class.border-transparent]="!isColorSelected(color.id)"
+                          (click)="toggleColor(color)"
+                          [title]="color.nombre + ' (' + color.codigoHex + ')'"
+                        >
+                          @if (isColorSelected(color.id)) {
+                            <svg
+                              class="absolute inset-0 m-auto w-5 h-5 text-white drop-shadow-md"
+                              fill="currentColor"
+                              viewBox="0 0 20 20"
+                            >
+                              <path
+                                fill-rule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clip-rule="evenodd"
+                              ></path>
+                            </svg>
+                          }
+                        </button>
+                        <button
+                          type="button"
+                          class="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-black z-10"
+                          (click)="$event.stopPropagation(); onEditColor(color.id)"
+                          title="Editar color"
+                        >
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                            ></path>
+                          </svg>
+                        </button>
+                      </div>
+                    }
+
+                    <!-- Botón + para agregar color -->
+                    <button
+                      type="button"
+                      class="w-10 h-10 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-black hover:text-black transition-all"
+                      (click)="onCreateColor()"
+                    >
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M12 4v16m8-8H4"
+                        ></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Tallas Disponibles -->
+                <div class="md:col-span-2">
+                  <label class="block text-[11px] tracking-[0.2em] text-gray-400 font-semibold border-b pb-1 mb-3">
+                    TALLAS DISPONIBLES
+                  </label>
+                  <div class="flex gap-3 items-center flex-wrap">
+                    @for (talla of opciones().tallas; track talla.id) {
+                      <div class="relative group">
+                        <button
+                          type="button"
+                          class="w-12 h-12 text-sm font-bold transition-all"
+                          [class.bg-primary]="isTallaSelected(talla.id)"
+                          [class.text-white]="isTallaSelected(talla.id)"
+                          [class.bg-white]="!isTallaSelected(talla.id)"
+                          [class.text-black]="!isTallaSelected(talla.id)"
+                          [class.border]="!isTallaSelected(talla.id)"
+                          [class.border-gray-300]="!isTallaSelected(talla.id)"
+                          (click)="toggleTalla(talla.id)"
+                        >
+                          {{ talla.nombre }}
+                        </button>
+                        <button
+                          type="button"
+                          class="absolute -top-2 -right-2 bg-white rounded-full p-1 shadow-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-500 hover:text-black z-10"
+                          (click)="$event.stopPropagation(); onEditTalla(talla.id)"
+                          title="Editar talla"
+                        >
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                            ></path>
+                          </svg>
+                        </button>
+                      </div>
+                    }
+
+                    <!-- Botón + para agregar talla -->
+                    <button
+                      type="button"
+                      class="w-12 h-12 border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:border-black hover:text-black transition-all"
+                      (click)="onCreateTalla()"
+                    >
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M12 4v16m8-8H4"
+                        ></path>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+              </form>
+            </div>
+          </div>
+
+          <!-- Botones de Acción -->
+          <div class="flex-none flex justify-end gap-3 border-t border-gray-100 px-6 py-3 bg-white">
+            <button
+              type="button"
+              class="px-3 md:px-8 py-3 text-xs md:text-sm font-medium text-gray-600 hover:text-black transition-colors tracking-wider"
+              (click)="onClose()"
+            >
+              CANCELAR
+            </button>
+            <button
+              type="button"
+              class="px-3 md:px-8 py-3 bg-primary text-white text-xs md:text-sm font-bold tracking-wider hover:opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              [disabled]="!isFormValid() || saving()"
+              (click)="onSave()"
+            >
+              {{ saving() ? 'GUARDANDO...' : 'GUARDAR MODELO' }}
+            </button>
           </div>
         }
       </div>
@@ -732,7 +781,7 @@ import {
           <!-- Input para nombre -->
           <input
             type="text"
-            class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm mb-6"
+            class="w-full border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm mb-6"
             [placeholder]="miniModalPlaceholder()"
             [(ngModel)]="miniModalValue"
             (keyup.enter)="saveMiniModal()"
@@ -750,7 +799,7 @@ import {
                 />
                 <input
                   type="text"
-                  class="flex-1 border-b-2 border-gray-200 focus:border-black outline-none py-2 text-sm font-mono"
+                  class="flex-1 border-b-2 border-gray-200 focus:border-black outline-none py-2 text-base md:text-sm font-mono"
                   placeholder="#000000"
                   [(ngModel)]="miniModalColorHex"
                   maxlength="7"
@@ -837,6 +886,8 @@ export class NuevoModeloModalComponent {
             nombreColor: colorModelo.color.nombre,
             codigoHex: colorModelo.color.codigoHex,
             codigo: colorModelo.codigo || '',
+            precio: colorModelo.precio ?? null,
+            costoActual: colorModelo.costoActual ?? null,
             photos: fotos.map((url) => ({ file: null, url })),
             activePhotoIndex: 0,
             isSelected: true,
@@ -936,7 +987,12 @@ export class NuevoModeloModalComponent {
       draft.idGenero !== null &&
       draft.idCategoria !== null &&
       draft.idsTallasSelected.length > 0 &&
-      draft.coloresDraft.filter((c) => c.isSelected && c.photos.length > 0).length > 0
+      draft.coloresDraft.filter((c) => c.isSelected && c.photos.length > 0).length > 0 &&
+      draft.coloresDraft.every(
+        (c) =>
+          !c.isSelected ||
+          ((c.precio === null || c.precio > 0) && (c.costoActual === null || c.costoActual >= 0)),
+      )
     );
   });
 
@@ -1073,6 +1129,8 @@ export class NuevoModeloModalComponent {
         nombreColor: color.nombre,
         codigoHex: color.codigoHex,
         codigo: '', // Código vacío inicialmente
+        precio: null, // Hereda el precio base del modelo
+        costoActual: null, // Hereda el costo base del modelo
         photos: [],
         activePhotoIndex: 0,
         isSelected: true,
@@ -1176,6 +1234,26 @@ export class NuevoModeloModalComponent {
     });
 
     this.formDraft.update((d) => ({ ...d, coloresDraft: updatedColors }));
+  }
+
+  getActiveColorNumber(field: 'precio' | 'costoActual'): number | null {
+    return this.getActiveColorDraft()?.[field] ?? null;
+  }
+
+  onActiveColorNumberChange(field: 'precio' | 'costoActual', value: number | string | null) {
+    const activeId = this.formDraft().activeColorIdForUpload;
+    if (!activeId) return;
+
+    // Vacío o inválido => null (hereda el valor base del modelo)
+    const parsed = value === null || value === '' ? NaN : Number(value);
+    const normalized = Number.isFinite(parsed) ? parsed : null;
+
+    this.formDraft.update((d) => ({
+      ...d,
+      coloresDraft: d.coloresDraft.map((c) =>
+        c.idColor === activeId ? { ...c, [field]: normalized } : c,
+      ),
+    }));
   }
 
   removeActivePhoto() {
@@ -1522,6 +1600,8 @@ export class NuevoModeloModalComponent {
                 nombreColor: nuevoColor.nombre,
                 codigoHex: nuevoColor.codigoHex,
                 codigo: '', // Código vacío inicialmente
+        precio: null, // Hereda el precio base del modelo
+        costoActual: null, // Hereda el costo base del modelo
                 photos: [],
                 activePhotoIndex: 0,
                 isSelected: true,
@@ -1581,6 +1661,8 @@ export class NuevoModeloModalComponent {
           fotoUrl: uploadedPhotosByColor[index][0] || '',
           fotos: uploadedPhotosByColor[index],
           codigo: color.codigo || '',
+          precio: color.precio ?? null,
+          costoActual: color.costoActual ?? null,
         }));
 
         this.saveModeloToBackend(coloresPayload, draft, isEditMode);

@@ -5,6 +5,8 @@ export interface ColorDraftDTO {
   nombreColor: string;
   codigoHex: string;
   codigo: string; // Código del modelo-color
+  precio: number | null; // Precio propio del color (null = usa el precio base del modelo)
+  costoActual: number | null; // Costo propio del color (null = usa el costo base del modelo)
   photos: Array<{
     file: File | null;
     url: string;
@@ -26,6 +28,8 @@ export interface CreateModeloPayloadDTO {
     fotoUrl: string;
     fotos?: string[];
     codigo: string; // Código del modelo-color
+    precio?: number | null; // null = hereda del modelo
+    costoActual?: number | null; // null = hereda del modelo
   }>;
   idsTallas: number[];
 }

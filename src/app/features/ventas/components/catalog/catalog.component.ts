@@ -1,8 +1,8 @@
 import {
   Component,
   computed,
+  DestroyRef,
   inject,
-  OnInit,
   signal,
   ChangeDetectionStrategy,
   effect,
@@ -15,7 +15,7 @@ import { SessionService } from '../../../../core/services/session.service';
 import { ResumenPrendaDTO } from '../../../../core/models/catalogo.models';
 import { ProductCardComponent } from '../product-card/product-card.component';
 import { ProductDetailModalComponent } from '../product-detail-modal/product-detail-modal.component';
-import { take } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-catalog',
@@ -145,8 +145,18 @@ import { take } from 'rxjs/operators';
       <!-- Grid de Productos -->
       <div class="flex-1 overflow-y-auto p-3 md:p-8">
         @if (loading()) {
-          <div class="flex items-center justify-center h-64">
-            <span class="text-gray-400 text-xs md:text-sm tracking-wider">CARGANDO...</span>
+          <div
+            class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-x-3 md:gap-x-6 gap-y-6 md:gap-y-10"
+          >
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
+              <div class="flex flex-col gap-3">
+                <div class="aspect-[4/5] bg-gray-200 animate-pulse"></div>
+                <div class="flex flex-col items-start gap-2">
+                  <div class="h-2 w-1/3 rounded bg-gray-200 animate-pulse"></div>
+                  <div class="h-4 w-2/3 rounded bg-gray-200 animate-pulse"></div>
+                </div>
+              </div>
+            }
           </div>
         } @else if (filteredProducts().length === 0) {
           <div class="flex flex-col items-center justify-center h-64 text-gray-400">
@@ -183,6 +193,8 @@ export class CatalogComponent {
   private catalogService = inject(CatalogService);
   protected sessionService = inject(SessionService);
   private platformId = inject(PLATFORM_ID);
+  private destroyRef = inject(DestroyRef);
+  private catalogSub?: Subscription;
 
   // Signals de Estado
   products = signal<ResumenPrendaDTO[]>([]);
@@ -198,6 +210,8 @@ export class CatalogComponent {
   showTallaMenu = signal<boolean>(false);
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.catalogSub?.unsubscribe());
+
     // Recargar catálogo automáticamente cuando cambie la sucursal
     effect(() => {
       if (isPlatformBrowser(this.platformId)) {
@@ -255,22 +269,20 @@ export class CatalogComponent {
   }
 
   loadCatalog(sucursalId: number) {
+    this.catalogSub?.unsubscribe();
     this.loading.set(true);
-    this.catalogService
-      .getCatalog(sucursalId)
-      .pipe(take(1))
-      .subscribe({
-        next: (data) => {
-          this.products.set(data);
-          this.loading.set(false);
-        },
-        error: (err) => {
-          console.error('Error cargando catálogo', err);
-          // Mock data fallback para visualización si falla API
-          this.products.set(MOCK_PRODUCTS);
-          this.loading.set(false);
-        },
-      });
+    this.catalogSub = this.catalogService.getCatalog(sucursalId).subscribe({
+      next: (data) => {
+        this.products.set(data);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        console.error('Error cargando catálogo', err);
+        // Mock data fallback para visualización si falla API
+        this.products.set(MOCK_PRODUCTS);
+        this.loading.set(false);
+      },
+    });
   }
 
   toggleCategoryMenu() {

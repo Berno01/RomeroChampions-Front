@@ -16,6 +16,7 @@ import { CommonModule } from '@angular/common';
           [src]="getImageSrc(product)"
           [alt]="product.nombreModelo"
           loading="lazy"
+          decoding="async"
           class="relative h-full w-full object-cover object-center opacity-0 transition-all duration-500 group-hover:scale-105"
           onerror="this.onerror=null; this.src='/assets/images/placeholder-product.svg'"
           (load)="$event.target.classList.add('opacity-100')"
@@ -49,6 +50,14 @@ export class DropProductCardComponent {
     }
 
     if (/^https?:\/\//i.test(relativePath)) {
+      const uploadMarker = '/image/upload/';
+      if (relativePath.includes('res.cloudinary.com') && relativePath.includes(uploadMarker)) {
+        const uploadIndex = relativePath.indexOf(uploadMarker) + uploadMarker.length;
+        const pathAfterUpload = relativePath.slice(uploadIndex);
+        if (!/^(?:f_|q_|w_|c_)/i.test(pathAfterUpload)) {
+          return `${relativePath.slice(0, uploadIndex)}f_auto,q_auto,w_480/${pathAfterUpload}`;
+        }
+      }
       return relativePath;
     }
 

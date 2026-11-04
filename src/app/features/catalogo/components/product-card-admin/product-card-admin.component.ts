@@ -21,7 +21,7 @@ import { ModeloDTO } from '../../models/catalogo-admin.models';
             [src]="currentPhoto()"
             [alt]="modelo().nombre"
             loading="lazy"
-            class="relative w-full h-full object-cover opacity-0 transition-all duration-500 group-hover:scale-110"
+            class="relative w-full h-full object-cover opacity-0 transition-all duration-500 [@media(hover:hover)]:group-hover:scale-110"
             (error)="onImageError($event)"
             (load)="$event.target.classList.add('opacity-100')"
           />
@@ -48,7 +48,7 @@ import { ModeloDTO } from '../../models/catalogo-admin.models';
 
         <!-- Botones Acción (Aparece en hover) -->
         <div
-          class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all duration-300 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100"
+          class="absolute inset-0 bg-black bg-opacity-0 [@media(hover:hover)]:group-hover:bg-opacity-30 transition-all duration-300 hidden [@media(hover:hover)]:flex items-center justify-center gap-2 opacity-0 [@media(hover:hover)]:group-hover:opacity-100 pointer-events-none [@media(hover:hover)]:group-hover:pointer-events-auto"
         >
           <button
             class="px-4 py-1.5 bg-white text-black text-[10px] font-bold tracking-wider hover:bg-gray-100 transition-colors"
@@ -116,7 +116,38 @@ import { ModeloDTO } from '../../models/catalogo-admin.models';
 
         <!-- Precio -->
         <div class="pt-2 border-t border-gray-100 mt-2">
-          <p class="text-lg font-bold text-gray-900">Bs. {{ modelo().precio.toFixed(2) }}</p>
+          <p class="text-lg font-bold text-gray-900">
+            Bs. {{ precioRango().min.toFixed(2) }}
+            @if (precioRango().max > precioRango().min) {
+              <span> - {{ precioRango().max.toFixed(2) }}</span>
+            }
+          </p>
+        </div>
+
+        <!-- Acciones visibles en dispositivos touch -->
+        <div class="flex [@media(hover:hover)]:hidden gap-3 pt-3">
+          <button
+            type="button"
+            class="flex-1 min-w-0 border border-gray-300 py-2 text-[10px] font-bold tracking-wider text-black"
+            (click)="onEdit($event)"
+          >
+            EDITAR
+          </button>
+          <button
+            type="button"
+            class="w-10 h-10 flex-shrink-0 flex items-center justify-center border border-red-200 text-red-600"
+            (click)="onDelete($event)"
+            title="Eliminar modelo"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+              ></path>
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -124,6 +155,16 @@ import { ModeloDTO } from '../../models/catalogo-admin.models';
 })
 export class ProductCardAdminComponent {
   modelo = input.required<ModeloDTO>();
+
+  // Rango de precios efectivos entre los colores (cada color puede tener su propio precio)
+  precioRango = computed(() => {
+    const m = this.modelo();
+    const precios = (m.colores ?? []).map((c) => c.precioEfectivo ?? c.precio ?? m.precio ?? 0);
+    if (precios.length === 0) {
+      return { min: m.precio ?? 0, max: m.precio ?? 0 };
+    }
+    return { min: Math.min(...precios), max: Math.max(...precios) };
+  });
   cardClick = output<number>();
   deleteClick = output<number>();
 

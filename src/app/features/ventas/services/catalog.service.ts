@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { EMPTY, Observable, concat, of } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 import {
   ColorDTO,
@@ -16,13 +16,33 @@ import {
 export class CatalogService {
   private http = inject(HttpClient);
   private apiUrl = environment.apiUrl;
+  private catalogCache = new Map<number, ResumenPrendaDTO[]>();
 
   getCatalog(idSucursal: number): Observable<ResumenPrendaDTO[]> {
-    return this.http
+    const hasCachedCatalog = this.catalogCache.has(idSucursal);
+    const cachedCatalog = this.catalogCache.get(idSucursal);
+    const request$ = this.http
       .get<ApiResumenPrendaDTO[]>(`${this.apiUrl}/inventario/catalogo`, {
         params: { idSucursal: idSucursal.toString() },
       })
-      .pipe(map((items) => items.map((item) => this.mapToResumenPrenda(item))));
+      .pipe(
+        map((items) => items.map((item) => this.mapToResumenPrenda(item))),
+        tap((items) => this.catalogCache.set(idSucursal, items)),
+      );
+
+    if (!hasCachedCatalog) {
+      return request$;
+    }
+
+    return concat(
+      of(cachedCatalog!),
+      request$.pipe(
+        catchError((error) => {
+          console.error('Error actualizando catálogo:', error);
+          return EMPTY;
+        }),
+      ),
+    );
   }
 
   getProductDetail(idModelo: number, idSucursal: number): Observable<DetallePrendaDTO> {
@@ -41,6 +61,7 @@ export class CatalogService {
       nombreCategoria: item.nombre_categoria ?? item.nombreCategoria ?? '',
       fotoPortada: item.foto_portada ?? item.fotoPortada ?? '',
       precio: item.precio ?? 0,
+      precioMaximo: item.precio_maximo ?? item.precioMaximo ?? item.precio ?? 0,
       stockTotal: item.stock_total ?? item.stockTotal ?? 0,
       pocasUnidades: item.pocas_unidades ?? item.pocasUnidades ?? false,
       codigos: item.codigos ?? [],
@@ -71,6 +92,7 @@ export class CatalogService {
       fotoUrl: portada,
       fotos,
       codigo: color.codigo ?? undefined,
+      precio: color.precio ?? undefined,
       tallas: (color.tallas ?? []).map((talla) => this.mapToTalla(talla)),
     };
   }
@@ -96,6 +118,8 @@ type ApiResumenPrendaDTO = {
   fotoPortada?: string;
   foto_portada?: string;
   precio?: number;
+  precioMaximo?: number;
+  precio_maximo?: number;
   stockTotal?: number;
   stock_total?: number;
   pocasUnidades?: boolean;
@@ -130,6 +154,7 @@ type ApiColorDTO = {
   foto_url?: string;
   fotos?: string[];
   codigo?: string;
+  precio?: number;
   tallas?: ApiTallaDTO[];
 };
 

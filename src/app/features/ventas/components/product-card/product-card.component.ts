@@ -22,11 +22,11 @@ import { CommonModule } from '@angular/common';
           [src]="getImageSrc(product)"
           [alt]="product.nombreModelo"
           loading="lazy"
+          decoding="async"
           class="absolute inset-0 h-full w-full object-cover object-center transition-all duration-500 opacity-0"
-          [class.opacity-100]="true"
           [class.scale-100]="true"
           [class.group-hover:scale-105]="true"
-          onerror="this.onerror=null; this.src='/assets/images/placeholder-product.svg'"
+          onerror="this.onerror=null; this.src='/assets/images/placeholder-product.svg'; this.classList.add('opacity-100')"
           (load)="$event.target.classList.add('opacity-100')"
         />
 
@@ -61,7 +61,12 @@ import { CommonModule } from '@angular/common';
         >
           {{ product.nombreModelo }}
         </h3>
-        <p class="text-base font-bold text-gray-900 mt-1">Bs. {{ product.precio.toFixed(2) }}</p>
+        <p class="text-base font-bold text-gray-900 mt-1">
+          Bs. {{ product.precio.toFixed(2) }}
+          @if (product.precioMaximo && product.precioMaximo > product.precio) {
+            <span> - {{ product.precioMaximo.toFixed(2) }}</span>
+          }
+        </p>
       </div>
     </div>
   `,
@@ -79,6 +84,14 @@ export class ProductCardComponent {
     }
 
     if (/^https?:\/\//i.test(relativePath)) {
+      const uploadMarker = '/image/upload/';
+      if (relativePath.includes('res.cloudinary.com') && relativePath.includes(uploadMarker)) {
+        const uploadIndex = relativePath.indexOf(uploadMarker) + uploadMarker.length;
+        const pathAfterUpload = relativePath.slice(uploadIndex);
+        if (!/^(?:f_|q_|w_|c_)/i.test(pathAfterUpload)) {
+          return `${relativePath.slice(0, uploadIndex)}f_auto,q_auto,w_480/${pathAfterUpload}`;
+        }
+      }
       return relativePath;
     }
 

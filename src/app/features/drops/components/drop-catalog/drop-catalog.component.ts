@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   inject,
   signal,
   ChangeDetectionStrategy,
@@ -13,7 +14,7 @@ import { DropsService } from '../../../../core/services/drops.service';
 import { CatalogoItemDrop } from '../../../../core/models/drops.models';
 import { DropProductCardComponent } from '../drop-product-card/drop-product-card.component';
 import { DropProductDetailModalComponent } from '../drop-product-detail-modal/drop-product-detail-modal.component';
-import { take } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-drop-catalog',
@@ -101,8 +102,18 @@ import { take } from 'rxjs/operators';
       <!-- Grid de Productos -->
       <div class="flex-1 overflow-y-auto p-3 md:p-8">
         @if (loading()) {
-          <div class="flex items-center justify-center h-64">
-            <span class="text-gray-400 text-xs md:text-sm tracking-wider">CARGANDO...</span>
+          <div
+            class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-x-3 md:gap-x-6 gap-y-6 md:gap-y-10"
+          >
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
+              <div class="flex flex-col gap-3">
+                <div class="aspect-[4/5] bg-gray-200 animate-pulse"></div>
+                <div class="flex flex-col items-start gap-2">
+                  <div class="h-2 w-1/3 rounded bg-gray-200 animate-pulse"></div>
+                  <div class="h-4 w-2/3 rounded bg-gray-200 animate-pulse"></div>
+                </div>
+              </div>
+            }
           </div>
         } @else if (filteredProducts().length === 0) {
           <div class="flex flex-col items-center justify-center h-64 text-gray-400">
@@ -137,6 +148,7 @@ import { take } from 'rxjs/operators';
 export class DropCatalogComponent implements OnInit {
   private dropsService = inject(DropsService);
   private platformId = inject(PLATFORM_ID);
+  private destroyRef = inject(DestroyRef);
 
   // Signals de Estado
   products = signal<CatalogoItemDrop[]>([]);
@@ -182,7 +194,7 @@ export class DropCatalogComponent implements OnInit {
     this.loading.set(true);
     this.dropsService
       .getCatalogoParaSelector()
-      .pipe(take(1))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (productos) => {
           this.products.set(productos);

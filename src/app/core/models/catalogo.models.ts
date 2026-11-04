@@ -4,7 +4,8 @@ export interface ResumenPrendaDTO {
   nombreMarca: string;
   nombreCategoria: string;
   fotoPortada: string;
-  precio: number;
+  precio: number; // Precio mínimo entre los colores ("desde")
+  precioMaximo?: number; // Precio máximo entre los colores
   stockTotal: number;
   pocasUnidades: boolean;
   codigos: string[]; // Códigos del modelo-color
@@ -23,6 +24,7 @@ export interface ColorDTO {
   fotoUrl: string;
   fotos?: string[];
   codigo?: string; // Código del modelo-color (ahora viene de modelo_color)
+  precio?: number; // Precio efectivo del color (puede diferir del precio del modelo)
   tallas: TallaDTO[];
 }
 

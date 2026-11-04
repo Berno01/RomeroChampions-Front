@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { EMPTY, Observable, concat, of, throwError } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { SessionService } from './session.service';
 import {
@@ -20,6 +20,9 @@ export class DropsService {
   private http = inject(HttpClient);
   private sessionService = inject(SessionService);
   private apiUrl = environment.apiUrl;
+  private catalogoCache: CatalogoItemDrop[] | null = null;
+  private detalleModeloCache = new Map<number, { data: ModeloDetalleDrop; ts: number }>();
+  private readonly detalleCacheTtlMs = 2 * 60 * 1000;
 
   /**
    * Obtiene el header con el idUsuario de la sesión
@@ -107,11 +110,27 @@ export class DropsService {
    * Obtiene el catálogo completo de modelos para el selector
    */
   getCatalogoParaSelector(): Observable<CatalogoItemDrop[]> {
-    return this.http
+    const catalogoEnCache = this.catalogoCache;
+    const request$ = this.http
       .get<any[]>(`${this.apiUrl}/drops/catalogo`, {
         headers: this.getHeaders(),
       })
-      .pipe(map((items) => items.map((item) => this.mapCatalogoItemFromApi(item))));
+      .pipe(
+        map((items) => items.map((item) => this.mapCatalogoItemFromApi(item))),
+        tap((items) => {
+          this.invalidarCacheCatalogo();
+          this.catalogoCache = items;
+        }),
+        catchError((err) => {
+          if (catalogoEnCache) {
+            console.error('Error actualizando catálogo de Drops; se conserva el caché:', err);
+            return EMPTY;
+          }
+          return throwError(() => err);
+        }),
+      );
+
+    return catalogoEnCache ? concat(of(catalogoEnCache), request$) : request$;
   }
 
   /**
@@ -119,11 +138,27 @@ export class DropsService {
    * @param idModelo - ID del modelo
    */
   getDetalleModelo(idModelo: number): Observable<ModeloDetalleDrop> {
+    const cached = this.detalleModeloCache.get(idModelo);
+    if (cached && Date.now() - cached.ts < this.detalleCacheTtlMs) {
+      return of(cached.data);
+    }
+    if (cached) {
+      this.detalleModeloCache.delete(idModelo);
+    }
+
     return this.http
       .get<any>(`${this.apiUrl}/drops/catalogo/${idModelo}`, {
         headers: this.getHeaders(),
       })
-      .pipe(map((modelo) => this.mapModeloDetalleFromApi(modelo)));
+      .pipe(
+        map((modelo) => this.mapModeloDetalleFromApi(modelo)),
+        tap((data) => this.detalleModeloCache.set(idModelo, { data, ts: Date.now() })),
+      );
+  }
+
+  invalidarCacheCatalogo(): void {
+    this.catalogoCache = null;
+    this.detalleModeloCache.clear();
   }
 
   // ==================== Mappers ====================
