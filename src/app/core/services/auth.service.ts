@@ -15,10 +15,18 @@ export class AuthService {
   private sessionService = inject(SessionService);
 
   private apiUrl = `${environment.apiUrl}/auth`;
-  private readonly USER_KEY = 'dunno_user';
+  // Cambiar el sufijo de versión invalida todas las sesiones abiertas:
+  // al desplegar, las claves anteriores se borran y todos vuelven al login.
+  private readonly USER_KEY = 'dunno_user_v2';
+  private readonly LEGACY_USER_KEYS = ['dunno_user'];
 
   constructor() {
+    this.clearLegacySessions();
     this.checkLocalStorage();
+  }
+
+  private clearLegacySessions() {
+    this.LEGACY_USER_KEYS.forEach((key) => localStorage.removeItem(key));
   }
 
   login(credentials: { username: string; password: string }): Observable<any> {
