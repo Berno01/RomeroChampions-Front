@@ -2,7 +2,9 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
+  untracked,
   signal,
   ChangeDetectionStrategy,
   PLATFORM_ID,
@@ -13,13 +15,18 @@ import { FormsModule } from '@angular/forms';
 import { DropsService } from '../../../../core/services/drops.service';
 import { CatalogoItemDrop } from '../../../../core/models/drops.models';
 import { DropProductCardComponent } from '../drop-product-card/drop-product-card.component';
-import { DropProductDetailModalComponent } from '../drop-product-detail-modal/drop-product-detail-modal.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { DropsStoreService } from '../../services/drops-store.service';
+import { CatalogoAdminService } from '../../../catalogo/services/catalogo-admin.service';
+import { OpcionesCatalogoDTO } from '../../../catalogo/models/catalogo-admin.models';
+import { NuevoModeloModalComponent } from '../../../catalogo/components/nuevo-modelo-modal/nuevo-modelo-modal.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 @Component({
   selector: 'app-drop-catalog',
   standalone: true,
-  imports: [CommonModule, FormsModule, DropProductCardComponent, DropProductDetailModalComponent],
+  imports: [CommonModule, FormsModule, DropProductCardComponent, NuevoModeloModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="flex flex-col h-full bg-white">
@@ -95,6 +102,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                 </div>
               }
             </div>
+
+            <button
+              type="button"
+              class="ml-auto flex items-center gap-1 text-[10px] md:text-xs font-bold text-gray-900 hover:text-primary uppercase tracking-wider transition-colors disabled:text-gray-300"
+              [disabled]="opcionesLoading()"
+              (click)="openNuevoModelo()"
+            >
+              <span class="text-sm leading-none">+</span>
+              <span>{{ opcionesLoading() ? 'Cargando...' : 'Nuevo modelo' }}</span>
+            </button>
           </div>
         </div>
       </header>
@@ -130,6 +147,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
               <app-drop-product-card
                 [product]="product"
                 (cardClick)="onProductClick($event)"
+                (editClick)="openEditarModelo($event)"
               ></app-drop-product-card>
             }
           </div>
@@ -137,24 +155,34 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
       </div>
     </div>
 
-    @if (detailModalOpen() && activeProductId() !== null) {
-      <app-drop-product-detail-modal
-        [idModelo]="activeProductId()!"
-        (closed)="closeProductDetail()"
-      ></app-drop-product-detail-modal>
+    @if (modeloModalOpen() && opciones()) {
+      <app-nuevo-modelo-modal
+        [opciones]="opciones()!"
+        [modeloId]="editingModeloId()"
+        (closed)="closeModeloModal()"
+        (modeloGuardado)="onModeloGuardado($event)"
+        (opcionesUpdated)="loadOpciones(true)"
+      ></app-nuevo-modelo-modal>
     }
   `,
 })
 export class DropCatalogComponent implements OnInit {
   private dropsService = inject(DropsService);
+  private dropsStore = inject(DropsStoreService);
+  private catalogoService = inject(CatalogoAdminService);
+  private toastService = inject(ToastService);
   private platformId = inject(PLATFORM_ID);
   private destroyRef = inject(DestroyRef);
 
   // Signals de Estado
   products = signal<CatalogoItemDrop[]>([]);
   loading = signal<boolean>(true);
-  detailModalOpen = signal<boolean>(false);
-  activeProductId = signal<number | null>(null);
+
+  // Modal de modelo (crear / editar)
+  modeloModalOpen = signal<boolean>(false);
+  editingModeloId = signal<number | null>(null);
+  opciones = signal<OpcionesCatalogoDTO | null>(null);
+  opcionesLoading = signal<boolean>(false);
 
   // Signals de Filtros
   searchQuery = signal<string>('');
@@ -184,15 +212,27 @@ export class DropCatalogComponent implements OnInit {
     return Array.from(categories).sort();
   });
 
+  constructor() {
+    // Recargar catálogo cuando un modelo se crea/edita desde Drops
+    effect(() => {
+      if (this.dropsStore.catalogoVersion() > 0) {
+        untracked(() => this.loadCatalog(false));
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.loadCatalog();
   }
 
-  private loadCatalog(): void {
+  private catalogSub?: Subscription;
+
+  private loadCatalog(mostrarSkeleton = true): void {
     if (!isPlatformBrowser(this.platformId)) return;
 
-    this.loading.set(true);
-    this.dropsService
+    if (mostrarSkeleton) this.loading.set(true);
+    this.catalogSub?.unsubscribe();
+    this.catalogSub = this.dropsService
       .getCatalogoParaSelector()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -208,13 +248,59 @@ export class DropCatalogComponent implements OnInit {
   }
 
   onProductClick(product: CatalogoItemDrop): void {
-    this.activeProductId.set(product.idModelo);
-    this.detailModalOpen.set(true);
+    this.dropsStore.openMatriz(product.idModelo);
   }
 
-  closeProductDetail(): void {
-    this.detailModalOpen.set(false);
-    this.activeProductId.set(null);
+  // ---------- Crear / editar modelo desde Drops ----------
+
+  openNuevoModelo(): void {
+    this.editingModeloId.set(null);
+    this.abrirModeloModal();
+  }
+
+  openEditarModelo(idModelo: number): void {
+    this.editingModeloId.set(idModelo);
+    this.abrirModeloModal();
+  }
+
+  private abrirModeloModal(): void {
+    this.modeloModalOpen.set(true);
+    this.loadOpciones();
+  }
+
+  closeModeloModal(): void {
+    this.modeloModalOpen.set(false);
+    this.editingModeloId.set(null);
+  }
+
+  loadOpciones(forzar = false): void {
+    if ((this.opciones() && !forzar) || this.opcionesLoading()) return;
+    this.opcionesLoading.set(true);
+    this.catalogoService
+      .getOpciones()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (o) => {
+          this.opciones.set(o);
+          this.opcionesLoading.set(false);
+        },
+        error: (err) => {
+          console.error('Error cargando opciones del catálogo:', err);
+          this.opcionesLoading.set(false);
+          this.modeloModalOpen.set(false);
+          this.toastService.error('No se pudieron cargar las opciones del catálogo');
+        },
+      });
+  }
+
+  onModeloGuardado(idModelo: number): void {
+    const eraNuevo = this.editingModeloId() === null;
+    this.dropsService.invalidarCacheCatalogo();
+    this.dropsStore.notificarCatalogoCambiado();
+    if (eraNuevo) {
+      // Recién creado: ir directo a cargar cantidades
+      this.dropsStore.openMatriz(idModelo);
+    }
   }
 
   toggleCategoryMenu(): void {

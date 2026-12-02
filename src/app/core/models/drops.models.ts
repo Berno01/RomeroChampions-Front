@@ -39,6 +39,7 @@ export interface CatalogoItemDrop {
 
 export interface TallaDropDetalle {
   idVariante: number;
+  idTalla: number;
   nombreTalla: string;
 }
 

@@ -12,6 +12,7 @@ import {
   EstiloDTO,
   GeneroDTO,
   TallaDTO,
+  TallaImpactoDTO,
   ColorDTO,
 } from '../models/catalogo-admin.models';
 
@@ -175,6 +176,29 @@ export class CatalogoAdminService {
    */
   deleteModelo(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/catalogo/modelo/${id}`);
+  }
+
+  /**
+   * GET /api/catalogo/modelo/{id}/tallas/impacto
+   * Qué pasaría al quitar cada talla del modelo (stock, ingresos, ventas)
+   */
+  getImpactoTallas(idModelo: number): Observable<TallaImpactoDTO[]> {
+    return this.http.get<TallaImpactoDTO[]>(
+      `${this.apiUrl}/catalogo/modelo/${idModelo}/tallas/impacto`,
+    );
+  }
+
+  /**
+   * DELETE /api/catalogo/modelo/{id}/tallas/{idTalla}
+   * Quita la talla de todos los colores (409 si tiene historial)
+   */
+  eliminarTallaDeModelo(
+    idModelo: number,
+    idTalla: number,
+  ): Observable<{ variantesEliminadas: number }> {
+    return this.http.delete<{ variantesEliminadas: number }>(
+      `${this.apiUrl}/catalogo/modelo/${idModelo}/tallas/${idTalla}`,
+    );
   }
 
   // ========== MARCAS ==========

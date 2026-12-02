@@ -14,6 +14,21 @@ import { DropsService } from '../../../../core/services/drops.service';
 import { SessionService } from '../../../../core/services/session.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { take } from 'rxjs/operators';
+import { sortByTalla } from '../../utils/talla-sort.util';
+
+interface ColorGrupo {
+  nombreColor: string;
+  tallas: { nombreTalla: string; cantidad: number }[];
+}
+
+interface GrupoModelo {
+  idModelo: number;
+  nombreModelo: string;
+  nombreMarca: string;
+  fotoUrl: string;
+  total: number;
+  colores: ColorGrupo[];
+}
 
 @Component({
   selector: 'app-drop-summary',
@@ -65,44 +80,63 @@ import { take } from 'rxjs/operators';
         </div>
         } @else {
         <div class="space-y-3 md:space-y-4">
-          @for (item of cartItems(); track item.idVariante) {
-          <div class="flex gap-2 md:gap-3 pb-3 md:pb-4 border-b border-gray-100">
+          @for (grupo of gruposPorModelo(); track grupo.idModelo) {
+          <div
+            class="group flex gap-2 md:gap-3 pb-3 md:pb-4 border-b border-gray-100 cursor-pointer"
+            role="button"
+            tabindex="0"
+            title="Editar cantidades"
+            (click)="dropsStore.openMatriz(grupo.idModelo)"
+            (keydown.enter)="dropsStore.openMatriz(grupo.idModelo)"
+          >
             <img
-              [src]="resolveImageUrl(item.fotoUrl)"
-              [alt]="item.nombreModelo"
+              [src]="resolveImageUrl(grupo.fotoUrl)"
+              [alt]="grupo.nombreModelo"
               class="w-14 h-16 md:w-16 md:h-20 object-cover bg-gray-200 flex-shrink-0"
               onerror="this.onerror=null; this.src='/assets/images/placeholder-product.svg'"
             />
-            <div class="flex-1 flex flex-col justify-between min-w-0">
-              <div class="space-y-0.5 md:space-y-1">
-                <h4 class="text-[11px] md:text-xs font-semibold text-gray-900 truncate">
-                  {{ item.nombreModelo }}
-                </h4>
-                <p class="text-[10px] md:text-xs text-gray-500 line-clamp-1">
-                  {{ item.nombreMarca }} / {{ item.nombreColor }} / {{ item.nombreTalla }}
-                </p>
-              </div>
-              <div class="flex items-center justify-between gap-2 mt-2">
-                <div class="flex items-center gap-1.5 md:gap-2">
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-[9px] md:text-[10px] uppercase tracking-wider text-gray-400 truncate">
+                    {{ grupo.nombreMarca }}
+                  </p>
+                  <h4
+                    class="text-[11px] md:text-xs font-semibold text-gray-900 truncate group-hover:underline underline-offset-2"
+                  >
+                    {{ grupo.nombreModelo }}
+                  </h4>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <span class="text-xs md:text-sm font-bold text-gray-900">{{ grupo.total }}</span>
                   <button
                     type="button"
-                    class="w-7 h-7 md:w-6 md:h-6 flex items-center justify-center border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm"
-                    (click)="decrementItem(item.idVariante)"
+                    class="text-gray-300 hover:text-red-600 transition-colors"
+                    title="Quitar modelo del drop"
+                    aria-label="Quitar modelo del drop"
+                    (click)="onRemoveModelo(grupo.idModelo, grupo.nombreModelo, $event)"
                   >
-                    -
-                  </button>
-                  <span class="text-xs md:text-sm font-medium w-7 md:w-8 text-center">{{
-                    item.cantidad
-                  }}</span>
-                  <button
-                    type="button"
-                    class="w-7 h-7 md:w-6 md:h-6 flex items-center justify-center border border-gray-300 text-gray-600 hover:bg-gray-100 text-sm"
-                    (click)="incrementItem(item.idVariante)"
-                  >
-                    +
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                      ></path>
+                    </svg>
                   </button>
                 </div>
               </div>
+              @for (color of grupo.colores; track color.nombreColor) {
+              <div class="text-[10px] md:text-[11px] leading-snug">
+                <span class="font-medium text-gray-700">{{ color.nombreColor }}:</span>
+                <span class="text-gray-500">
+                  @for (t of color.tallas; track t.nombreTalla; let last = $last) {
+                    {{ t.nombreTalla }}<span class="text-gray-400">×</span>{{ t.cantidad }}@if (!last) {<span class="text-gray-300"> · </span>}
+                  }
+                </span>
+              </div>
+              }
             </div>
           </div>
           }
@@ -179,6 +213,41 @@ export class DropSummaryComponent {
   editingDropId = computed(() => this.dropsStore.getEditingDropId());
   isAdmin = computed(() => this.sessionService.rol() === 'ADMIN');
 
+  /** Items agrupados por modelo → color → talla (en orden de aparición) */
+  gruposPorModelo = computed<GrupoModelo[]>(() => {
+    const grupos = new Map<number, GrupoModelo & { _colores: Map<string, ColorGrupo> }>();
+    for (const item of this.cartItems()) {
+      let g = grupos.get(item.idModelo);
+      if (!g) {
+        g = {
+          idModelo: item.idModelo,
+          nombreModelo: item.nombreModelo,
+          nombreMarca: item.nombreMarca,
+          fotoUrl: item.fotoUrl,
+          total: 0,
+          colores: [],
+          _colores: new Map(),
+        };
+        grupos.set(item.idModelo, g);
+      }
+      g.total += item.cantidad;
+      let c = g._colores.get(item.nombreColor);
+      if (!c) {
+        c = { nombreColor: item.nombreColor, tallas: [] };
+        g._colores.set(item.nombreColor, c);
+        g.colores.push(c);
+      }
+      c.tallas.push({ nombreTalla: item.nombreTalla, cantidad: item.cantidad });
+    }
+    return [...grupos.values()].map(({ _colores, ...g }) => ({
+      ...g,
+      colores: g.colores.map((c) => ({
+        ...c,
+        tallas: sortByTalla(c.tallas, (t) => t.nombreTalla),
+      })),
+    }));
+  });
+
   resolveImageUrl(fotoUrl: string): string {
     if (!fotoUrl?.trim()) {
       return '/assets/images/placeholder-product.svg';
@@ -201,12 +270,11 @@ export class DropSummaryComponent {
     this.sessionService.setSucursal(branchId, branches[branchId]);
   }
 
-  incrementItem(idVariante: number): void {
-    this.dropsStore.incrementItem(idVariante);
-  }
-
-  decrementItem(idVariante: number): void {
-    this.dropsStore.decrementItem(idVariante);
+  onRemoveModelo(idModelo: number, nombreModelo: string, event: Event): void {
+    event.stopPropagation();
+    if (confirm(`¿Quitar "${nombreModelo}" del ingreso?`)) {
+      this.dropsStore.removeModelo(idModelo);
+    }
   }
 
   onClearCart(): void {

@@ -22,6 +22,7 @@ import {
   EstiloDTO,
   GeneroDTO,
   TallaDTO,
+  TallaImpactoDTO,
   ColorDTO,
 } from '../../models/catalogo-admin.models';
 import {
@@ -868,6 +869,7 @@ export class NuevoModeloModalComponent {
   // Outputs
   closed = output<void>();
   modeloCreated = output<void>();
+  modeloGuardado = output<number>(); // id del modelo creado/actualizado (usado desde Drops)
   opcionesUpdated = output<void>(); // Para notificar al padre que recargue opciones
 
   constructor() {
@@ -936,7 +938,12 @@ export class NuevoModeloModalComponent {
         });
         this.initialSnapshot.set(serializeDraft(this.formDraft()));
         this.initialTallasCount.set(tallasIds.size);
+        this.tallasOriginales.set(new Set(tallasIds));
         this.loading.set(false);
+        this.catalogoService.getImpactoTallas(id).subscribe({
+          next: (lista) => this.impactoTallas.set(new Map(lista.map((i) => [i.idTalla, i]))),
+          error: (e) => console.error('Error cargando impacto de tallas:', e),
+        });
       },
       error: (err) => {
         console.error('Error cargando modelo:', err);
@@ -961,6 +968,10 @@ export class NuevoModeloModalComponent {
   });
   initialSnapshot = signal<string | null>(null);
   initialTallasCount = signal(0);
+  /** Tallas que el modelo tenía al abrirlo (quitarlas borra variantes) */
+  tallasOriginales = signal<Set<number>>(new Set());
+  /** Impacto de quitar cada talla (stock, drops, ventas) */
+  impactoTallas = signal<Map<number, TallaImpactoDTO>>(new Map());
 
   isDirty = computed(
     () =>
@@ -1363,10 +1374,33 @@ export class NuevoModeloModalComponent {
     const isSelected = draft.idsTallasSelected.includes(id);
 
     if (isSelected) {
+      // Editando: quitar una talla que ya existía borra sus variantes al guardar → avisar y permitir deshacer
+      const esOriginal = this.modeloId() !== null && this.tallasOriginales().has(id);
+      const impacto = this.impactoTallas().get(id);
+      const nombre = this.opciones().tallas.find((t) => t.id === id)?.nombre ?? '';
+      if (esOriginal && impacto && !impacto.eliminable) {
+        this.toastService.warning(impacto.motivo ?? `La talla ${nombre} no se puede quitar.`, 7000);
+        return;
+      }
       this.formDraft.update((d) => ({
         ...d,
         idsTallasSelected: d.idsTallasSelected.filter((t) => t !== id),
       }));
+      if (esOriginal) {
+        this.toastService.showUndo(
+          `La talla ${nombre} se quitará de todos los colores del modelo al guardar.`,
+          {
+            duration: 6000,
+            onCommit: () => {},
+            onUndo: () =>
+              this.formDraft.update((d) =>
+                d.idsTallasSelected.includes(id)
+                  ? d
+                  : { ...d, idsTallasSelected: [...d.idsTallasSelected, id] },
+              ),
+          },
+        );
+      }
     } else {
       this.formDraft.update((d) => ({
         ...d,
@@ -1781,8 +1815,12 @@ export class NuevoModeloModalComponent {
       : this.catalogoService.createModelo(payload);
 
     saveObservable.subscribe({
-      next: () => {
+      next: (saved) => {
         this.saving.set(false);
+        const savedId = isEditMode ? this.modeloId() : saved?.id;
+        if (savedId) {
+          this.modeloGuardado.emit(savedId);
+        }
         this.toastService.success(
           isEditMode ? 'Modelo actualizado exitosamente' : 'Modelo creado exitosamente',
           4000,
@@ -1794,8 +1832,9 @@ export class NuevoModeloModalComponent {
         this.saving.set(false);
         console.error(isEditMode ? 'Error al actualizar modelo:' : 'Error al crear modelo:', err);
         this.toastService.error(
-          isEditMode ? 'Error al actualizar el modelo' : 'Error al crear el modelo',
-          4000,
+          err?.error?.mensaje ??
+            (isEditMode ? 'Error al actualizar el modelo' : 'Error al crear el modelo'),
+          err?.error?.mensaje ? 8000 : 4000,
         );
       },
     });

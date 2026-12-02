@@ -4,11 +4,12 @@ import { DropCatalogComponent } from '../components/drop-catalog/drop-catalog.co
 import { DropSummaryComponent } from '../components/drop-summary/drop-summary.component';
 import { DropsStoreService } from '../services/drops-store.service';
 import { CommonModule } from '@angular/common';
+import { DropMatrizModalComponent } from '../components/drop-matriz-modal/drop-matriz-modal.component';
 
 @Component({
   selector: 'app-drops-layout',
   standalone: true,
-  imports: [CommonModule, DropCatalogComponent, DropSummaryComponent],
+  imports: [CommonModule, DropCatalogComponent, DropSummaryComponent, DropMatrizModalComponent],
   template: `
     <div class="h-[calc(100vh-5rem)] flex flex-col overflow-hidden bg-white">
       <!-- Header con botón de volver -->
@@ -107,6 +108,14 @@ import { CommonModule } from '@angular/common';
           </div>
         </div>
       </div>
+      }
+
+      <!-- Matriz color × talla (una sola instancia, al final para quedar encima) -->
+      @if (dropsStore.matrizModeloId(); as idMatriz) {
+      <app-drop-matriz-modal
+        [idModelo]="idMatriz"
+        (closed)="dropsStore.closeMatriz()"
+      ></app-drop-matriz-modal>
       }
     </div>
   `,

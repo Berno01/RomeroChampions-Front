@@ -136,10 +136,11 @@ export class DropsService {
   /**
    * Obtiene el detalle de un modelo específico
    * @param idModelo - ID del modelo
+   * @param forzar - true ignora el caché y vuelve a pedir al backend
    */
-  getDetalleModelo(idModelo: number): Observable<ModeloDetalleDrop> {
+  getDetalleModelo(idModelo: number, forzar = false): Observable<ModeloDetalleDrop> {
     const cached = this.detalleModeloCache.get(idModelo);
-    if (cached && Date.now() - cached.ts < this.detalleCacheTtlMs) {
+    if (!forzar && cached && Date.now() - cached.ts < this.detalleCacheTtlMs) {
       return of(cached.data);
     }
     if (cached) {
@@ -154,6 +155,26 @@ export class DropsService {
         map((modelo) => this.mapModeloDetalleFromApi(modelo)),
         tap((data) => this.detalleModeloCache.set(idModelo, { data, ts: Date.now() })),
       );
+  }
+
+  /**
+   * Agrega tallas a TODOS los colores del modelo (crea solo las variantes faltantes).
+   */
+  agregarTallasAModelo(
+    idModelo: number,
+    idsTallas: number[],
+  ): Observable<{ variantesCreadas: number }> {
+    return this.http
+      .post<{ variantesCreadas: number }>(
+        `${this.apiUrl}/catalogo/modelo/${idModelo}/tallas`,
+        { idsTallas },
+        { headers: this.getHeaders() },
+      )
+      .pipe(tap(() => this.detalleModeloCache.delete(idModelo)));
+  }
+
+  invalidarDetalleModelo(idModelo: number): void {
+    this.detalleModeloCache.delete(idModelo);
   }
 
   invalidarCacheCatalogo(): void {
@@ -232,6 +253,7 @@ export class DropsService {
   private mapTallaFromApi(talla: any): TallaDropDetalle {
     return {
       idVariante: talla.idVariante ?? talla.id_variante ?? 0,
+      idTalla: talla.idTalla ?? talla.id_talla ?? 0,
       nombreTalla: talla.nombreTalla ?? talla.nombre_talla ?? '',
     };
   }

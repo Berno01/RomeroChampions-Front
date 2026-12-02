@@ -56,6 +56,57 @@ export class DropsStoreService {
   }
 
   /**
+   * Reemplaza todos los items de un modelo (usado por la matriz color × talla).
+   * Conserva la posición del modelo en el resumen si ya existía.
+   */
+  setItemsForModelo(idModelo: number, items: DropCartItem[]): void {
+    const nuevos = items.filter((i) => i.cantidad > 0);
+    const actuales = this.items();
+    const primerIndex = actuales.findIndex((i) => i.idModelo === idModelo);
+    const sinModelo = actuales.filter((i) => i.idModelo !== idModelo);
+
+    if (primerIndex === -1) {
+      this.items.set([...sinModelo, ...nuevos]);
+      return;
+    }
+    const insertAt = actuales.slice(0, primerIndex).filter((i) => i.idModelo !== idModelo).length;
+    this.items.set([...sinModelo.slice(0, insertAt), ...nuevos, ...sinModelo.slice(insertAt)]);
+  }
+
+  /**
+   * Quita items por variante (ej. al eliminar una talla del modelo)
+   */
+  removeVariantes(idsVariantes: number[]): void {
+    const ids = new Set(idsVariantes);
+    this.items.set(this.items().filter((i) => !ids.has(i.idVariante)));
+  }
+
+  /**
+   * Quita todos los items de un modelo
+   */
+  removeModelo(idModelo: number): void {
+    this.items.set(this.items().filter((i) => i.idModelo !== idModelo));
+  }
+
+  // Matriz color × talla abierta (se renderiza una sola vez en el layout)
+  readonly matrizModeloId = signal<number | null>(null);
+
+  openMatriz(idModelo: number): void {
+    this.matrizModeloId.set(idModelo);
+  }
+
+  closeMatriz(): void {
+    this.matrizModeloId.set(null);
+  }
+
+  // Se incrementa cuando un modelo se crea/edita desde Drops para que el catálogo se recargue
+  readonly catalogoVersion = signal(0);
+
+  notificarCatalogoCambiado(): void {
+    this.catalogoVersion.update((v) => v + 1);
+  }
+
+  /**
    * Incrementa la cantidad de un item
    */
   incrementItem(idVariante: number): void {
@@ -95,6 +146,7 @@ export class DropsStoreService {
   clearCart(): void {
     this.items.set([]);
     this.editingDropId.set(null);
+    this.matrizModeloId.set(null);
   }
 
   /**

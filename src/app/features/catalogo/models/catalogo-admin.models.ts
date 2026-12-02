@@ -25,6 +25,18 @@ export interface TallaDTO {
   nombre: string;
 }
 
+/** Qué pasaría al quitar una talla de un modelo */
+export interface TallaImpactoDTO {
+  idTalla: number;
+  nombreTalla: string;
+  variantes: number;
+  stock: number;
+  recepciones: number;
+  ventas: number;
+  eliminable: boolean;
+  motivo?: string;
+}
+
 export interface ColorDTO {
   id: number;
   nombre: string;

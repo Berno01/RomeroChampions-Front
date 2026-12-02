@@ -91,6 +91,17 @@ import { ToastService } from '../../../core/services/toast.service';
             <p class="text-sm font-medium text-gray-900 leading-relaxed">{{ toast.message }}</p>
           </div>
 
+          <!-- Acción (ej. DESHACER) -->
+          @if (toast.actionLabel) {
+          <button
+            type="button"
+            class="flex-shrink-0 self-center px-3 py-1.5 bg-black text-white text-xs font-bold tracking-wider hover:bg-gray-800 transition-colors"
+            (click)="toastService.action(toast.id)"
+          >
+            {{ toast.actionLabel }}
+          </button>
+          }
+
           <!-- Close Button -->
           <button
             type="button"
