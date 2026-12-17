@@ -137,6 +137,10 @@ export class InventarioService {
               stock: variante.stock ?? 0,
               codigo_hex_color: variante.codigo_hex_color ?? variante.codigoHexColor ?? '#000000',
               codigo: variante.codigo ?? undefined,
+              precio_base: variante.precio_base ?? null,
+              costo: variante.costo ?? null,
+              precio_oferta: variante.precio_oferta ?? null,
+              stock_global: variante.stock_global ?? 0,
             };
           } else {
             // Si no existe la combinación, dejar como undefined

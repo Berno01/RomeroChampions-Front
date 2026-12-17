@@ -1141,6 +1141,7 @@ export class NuevoModeloModalComponent {
         })),
       ),
     ).then((newPhotos) => {
+      void this.avisarFotosChicas(newPhotos.map((photo) => photo.url));
       this.formDraft.update((d) => {
         const updatedColors = d.coloresDraft.map((color) => {
           if (color.idColor !== activeId) {
@@ -1849,6 +1850,31 @@ export class NuevoModeloModalComponent {
   private normalizePhotoUrls(urls: string[]): string[] {
     const cleaned = urls.map((url) => url.trim()).filter((url) => url.length > 0);
     return Array.from(new Set(cleaned));
+  }
+
+  /** Avisa (sin bloquear) si alguna foto mide menos que el mínimo para verse nítida en el catálogo. */
+  private async avisarFotosChicas(urls: string[]): Promise<void> {
+    const MINIMO = 1000;
+    const lados = await Promise.all(
+      urls.map(
+        (url) =>
+          new Promise<number>((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(Math.min(img.naturalWidth, img.naturalHeight));
+            img.onerror = () => resolve(Infinity);
+            img.src = url;
+          }),
+      ),
+    );
+    const chicas = lados.filter((lado) => lado < MINIMO);
+    if (chicas.length === 0) return;
+    const menor = Math.min(...chicas);
+    this.toastService.warning(
+      `${chicas.length === 1 ? 'La foto mide' : `${chicas.length} fotos miden`} ` +
+        `${chicas.length === 1 ? '' : 'desde '}${menor}px: se verá pixelada en el catálogo. ` +
+        `Usa fotos de al menos ${MINIMO}px (ideal 1500px, cuadradas, fondo claro).`,
+      8000,
+    );
   }
 
   private fileToDataUrl(file: File): Promise<string> {

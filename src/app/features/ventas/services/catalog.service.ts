@@ -66,6 +66,7 @@ export class CatalogService {
       pocasUnidades: item.pocas_unidades ?? item.pocasUnidades ?? false,
       codigos: item.codigos ?? [],
       tallas: item.tallas ?? [],
+      enOferta: item.en_oferta ?? item.enOferta ?? false,
     };
   }
 
@@ -102,6 +103,7 @@ export class CatalogService {
       idVariante: talla.idVariante ?? talla.id_variante ?? 0,
       nombreTalla: talla.nombreTalla ?? talla.nombre_talla ?? '',
       stock: talla.stock ?? 0,
+      precioOferta: talla.precio_oferta ?? talla.precioOferta ?? null,
     };
   }
 }
@@ -126,6 +128,8 @@ type ApiResumenPrendaDTO = {
   pocas_unidades?: boolean;
   codigos?: string[];
   tallas?: string[];
+  enOferta?: boolean;
+  en_oferta?: boolean;
 };
 
 type ApiDetallePrendaDTO = {
@@ -164,4 +168,6 @@ type ApiTallaDTO = {
   nombreTalla?: string;
   nombre_talla?: string;
   stock?: number;
+  precioOferta?: number | null;
+  precio_oferta?: number | null;
 };

@@ -10,12 +10,14 @@ export interface ResumenPrendaDTO {
   pocasUnidades: boolean;
   codigos: string[]; // Códigos del modelo-color
   tallas: string[]; // Tallas disponibles del modelo
+  enOferta?: boolean; // Alguna variante con stock tiene oferta vigente
 }
 
 export interface TallaDTO {
   idVariante: number;
   nombreTalla: string;
   stock: number;
+  precioOferta?: number | null; // Precio de oferta vigente (hasta agotar stock); null = sin oferta
 }
 
 export interface ColorDTO {

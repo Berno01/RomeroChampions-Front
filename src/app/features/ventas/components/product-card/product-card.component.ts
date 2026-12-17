@@ -39,6 +39,15 @@ import { CommonModule } from '@angular/common';
         </div>
         }
 
+        <!-- Badge Oferta -->
+        @if (product.stockTotal > 0 && product.enOferta) {
+        <div class="absolute top-2 left-2">
+          <span class="bg-red-600 text-white text-[10px] font-bold px-2 py-1 uppercase tracking-wide">
+            Oferta
+          </span>
+        </div>
+        }
+
         <!-- Badge Pocas Unidades -->
         @if (product.stockTotal > 0 && product.pocasUnidades) {
         <div class="absolute top-2 right-2">

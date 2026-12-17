@@ -147,7 +147,7 @@ import { take } from 'rxjs/operators';
                   @for (talla of availableSizes(); track talla.idVariante) {
                     <button
                       type="button"
-                      class="w-9 h-9 md:w-10 md:h-10 border text-xs md:text-sm font-medium transition-colors"
+                      class="relative w-9 h-9 md:w-10 md:h-10 border text-xs md:text-sm font-medium transition-colors"
                       [class.border-gray-900]="selectedSize()?.idVariante === talla.idVariante"
                       [class.bg-black]="selectedSize()?.idVariante === talla.idVariante"
                       [class.text-white]="selectedSize()?.idVariante === talla.idVariante"
@@ -156,6 +156,12 @@ import { take } from 'rxjs/operators';
                       (click)="onSelectSize(talla)"
                     >
                       {{ talla.nombreTalla }}
+                      @if (talla.precioOferta) {
+                        <span
+                          class="absolute -top-1.5 -right-1.5 h-3 w-3 rounded-full bg-red-600 border-2 border-white"
+                          title="En oferta"
+                        ></span>
+                      }
                     </button>
                   }
                 </div>
@@ -177,10 +183,21 @@ import { take } from 'rxjs/operators';
 
               <!-- Input de Precio -->
               <div class="space-y-2 md:space-y-3">
-                <label
-                  class="text-[10px] md:text-xs font-semibold tracking-[0.15em] md:tracking-[0.2em] text-gray-500"
-                  >PRECIO</label
-                >
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label
+                    class="text-[10px] md:text-xs font-semibold tracking-[0.15em] md:tracking-[0.2em] text-gray-500"
+                    >PRECIO</label
+                  >
+                  @if (ofertaSeleccionada(); as oferta) {
+                    <span
+                      class="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 tracking-wide"
+                      >OFERTA -{{ oferta.porcentaje }}%</span
+                    >
+                    <span class="text-xs text-gray-400 line-through"
+                      >Bs. {{ oferta.precioBase.toFixed(2) }}</span
+                    >
+                  }
+                </div>
                 <div class="flex items-center gap-2 border-b border-gray-300 pb-2">
                   <span class="text-base md:text-lg font-semibold text-gray-500">Bs.</span>
                   <input
@@ -247,6 +264,19 @@ export class ProductDetailModalComponent implements OnChanges {
 
   currentStock = computed(() => this.selectedSize()?.stock ?? 0);
 
+  /** Precio normal del color seleccionado (sin oferta). */
+  precioBaseColor = computed(
+    () => this.selectedColor()?.precio ?? this.product()?.precio ?? 0,
+  );
+
+  /** Oferta vigente de la talla elegida (hasta agotar stock); el precio sigue siendo editable. */
+  ofertaSeleccionada = computed(() => {
+    const oferta = this.selectedSize()?.precioOferta;
+    const base = this.precioBaseColor();
+    if (!oferta || oferta <= 0 || oferta >= base) return null;
+    return { precioBase: base, porcentaje: Math.round((1 - oferta / base) * 100) };
+  });
+
   availableSizes = computed(() => {
     const tallas = this.selectedColor()?.tallas ?? [];
     return this.sortSizes(tallas);
@@ -297,6 +327,12 @@ export class ProductDetailModalComponent implements OnChanges {
 
   onSelectSize(talla: TallaDTO) {
     this.selectedSize.set(talla);
+    // La oferta es por talla: al elegirla se toma su precio de oferta o el precio normal del color
+    const base = this.precioBaseColor();
+    const oferta = talla.precioOferta;
+    const precio = oferta && oferta > 0 && oferta < base ? oferta : base;
+    this.customPrice.set(precio);
+    this.priceInput.set(precio.toFixed(2));
   }
 
   onPriceInput(value: string) {

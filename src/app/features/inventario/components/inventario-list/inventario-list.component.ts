@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { InventarioService } from '../../../../core/services/inventario.service';
 import { InventarioItem } from '../../../../core/models/inventario.models';
 import { InventarioMatrizComponent } from '../inventario-matriz/inventario-matriz.component';
+import { OfertasActivasComponent } from '../ofertas-activas/ofertas-activas.component';
 import { take } from 'rxjs/operators';
 
 type CategoriaFiltro = string;
@@ -19,14 +20,41 @@ type CategoriaFiltro = string;
 @Component({
   selector: 'app-inventario-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, InventarioMatrizComponent],
+  imports: [CommonModule, FormsModule, InventarioMatrizComponent, OfertasActivasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="h-[calc(100vh-5rem)] flex flex-col bg-gray-50">
       <!-- Header -->
       <div class="bg-white border-b border-gray-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <!-- Pestañas -->
+          <div class="flex gap-6 border-b border-gray-200 mb-4 -mt-1">
+            <button
+              type="button"
+              class="pb-2 text-xs md:text-sm font-semibold tracking-wider border-b-2 -mb-px transition-colors"
+              [class.border-black]="vista() === 'inventario'"
+              [class.text-black]="vista() === 'inventario'"
+              [class.border-transparent]="vista() !== 'inventario'"
+              [class.text-gray-400]="vista() !== 'inventario'"
+              (click)="vista.set('inventario')"
+            >
+              INVENTARIO
+            </button>
+            <button
+              type="button"
+              class="pb-2 text-xs md:text-sm font-semibold tracking-wider border-b-2 -mb-px transition-colors"
+              [class.border-red-600]="vista() === 'ofertas'"
+              [class.text-red-600]="vista() === 'ofertas'"
+              [class.border-transparent]="vista() !== 'ofertas'"
+              [class.text-gray-400]="vista() !== 'ofertas'"
+              (click)="vista.set('ofertas')"
+            >
+              OFERTAS ACTIVAS
+            </button>
+          </div>
+
           <!-- Filtros Principales -->
+          @if (vista() === 'inventario') {
           <div class="space-y-3">
             <!-- Búsqueda -->
             <div class="relative">
@@ -94,13 +122,16 @@ type CategoriaFiltro = string;
               </select>
             </div>
           </div>
+          }
         </div>
       </div>
 
       <!-- Contenido Principal -->
       <div class="flex-1 overflow-auto">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          @if (loading()) {
+          @if (vista() === 'ofertas') {
+          <app-ofertas-activas></app-ofertas-activas>
+          } @else if (loading()) {
           <div class="flex items-center justify-center py-24">
             <div
               class="h-12 w-12 border-4 border-gray-300 border-t-primary rounded-full animate-spin"
@@ -306,6 +337,7 @@ export class InventarioListComponent implements OnInit {
   marcaSeleccionada = signal<string>('');
   estiloSeleccionado = signal<string>('');
   expandedIds = signal<Set<number>>(new Set());
+  vista = signal<'inventario' | 'ofertas'>('inventario');
 
   // Computed
   categoriasDisponibles = computed(() => {
