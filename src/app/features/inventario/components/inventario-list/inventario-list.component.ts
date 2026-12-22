@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   inject,
   signal,
@@ -13,9 +14,16 @@ import { InventarioService } from '../../../../core/services/inventario.service'
 import { InventarioItem } from '../../../../core/models/inventario.models';
 import { InventarioMatrizComponent } from '../inventario-matriz/inventario-matriz.component';
 import { OfertasActivasComponent } from '../ofertas-activas/ofertas-activas.component';
-import { take } from 'rxjs/operators';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 type CategoriaFiltro = string;
+
+const normalizar = (valor: string): string =>
+  (valor || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
 
 @Component({
   selector: 'app-inventario-list',
@@ -60,10 +68,10 @@ type CategoriaFiltro = string;
             <div class="relative">
               <input
                 type="text"
-                placeholder="Buscar por nombre..."
+                placeholder="Buscar por nombre o código..."
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black text-sm"
                 [(ngModel)]="searchTerm"
-                (ngModelChange)="onSearchChange()"
+                (keydown.enter)="abrirPrimerResultado()"
               />
               @if (searchTerm()) {
               <button
@@ -192,7 +200,7 @@ type CategoriaFiltro = string;
                     <div class="relative w-10 h-10 rounded overflow-hidden">
                       <div class="absolute inset-0 bg-gray-200 animate-pulse"></div>
                       <img
-                        [src]="item.foto_portada"
+                        [src]="miniatura(item.foto_portada)"
                         [alt]="item.nombre_modelo"
                         loading="lazy"
                         class="relative w-10 h-10 object-cover opacity-0 transition-opacity duration-500"
@@ -211,6 +219,20 @@ type CategoriaFiltro = string;
                     <div class="font-semibold text-gray-900 text-sm">{{ item.nombre_modelo }}</div>
                     @if (item.estilo) {
                     <div class="text-xs text-gray-500 mt-0.5">{{ item.estilo }}</div>
+                    }
+                    @if (item.codigos.length) {
+                    <div class="flex flex-wrap gap-1 mt-1">
+                      @for (codigo of item.codigos; track codigo) {
+                      <span
+                        class="px-1.5 py-0.5 text-[10px] font-mono rounded"
+                        [class.bg-yellow-200]="coincideCodigo(codigo)"
+                        [class.text-gray-900]="coincideCodigo(codigo)"
+                        [class.bg-gray-100]="!coincideCodigo(codigo)"
+                        [class.text-gray-500]="!coincideCodigo(codigo)"
+                        >{{ codigo }}</span
+                      >
+                      }
+                    </div>
                     }
                   </td>
                   <td class="px-4 py-3 text-sm text-gray-700">
@@ -266,7 +288,7 @@ type CategoriaFiltro = string;
                   <div class="relative w-20 h-20 rounded overflow-hidden flex-shrink-0">
                     <div class="absolute inset-0 bg-gray-200 animate-pulse"></div>
                     <img
-                      [src]="item.foto_portada"
+                      [src]="miniatura(item.foto_portada)"
                       [alt]="item.nombre_modelo"
                       loading="lazy"
                       class="relative w-20 h-20 object-cover opacity-0 transition-opacity duration-500"
@@ -286,6 +308,20 @@ type CategoriaFiltro = string;
                     <p class="text-xs text-gray-500">{{ item.marca }}</p>
                     @if (item.estilo) {
                     <p class="text-xs text-gray-500">{{ item.estilo }}</p>
+                    }
+                    @if (item.codigos.length) {
+                    <div class="flex flex-wrap gap-1 mt-1">
+                      @for (codigo of item.codigos; track codigo) {
+                      <span
+                        class="px-1.5 py-0.5 text-[10px] font-mono rounded"
+                        [class.bg-yellow-200]="coincideCodigo(codigo)"
+                        [class.text-gray-900]="coincideCodigo(codigo)"
+                        [class.bg-gray-100]="!coincideCodigo(codigo)"
+                        [class.text-gray-500]="!coincideCodigo(codigo)"
+                        >{{ codigo }}</span
+                      >
+                      }
+                    </div>
                     }
                   </div>
                 </div>
@@ -328,6 +364,7 @@ type CategoriaFiltro = string;
 export class InventarioListComponent implements OnInit {
   private inventarioService = inject(InventarioService);
   private platformId = inject(PLATFORM_ID);
+  private destroyRef = inject(DestroyRef);
 
   // Signals
   inventario = signal<InventarioItem[]>([]);
@@ -360,13 +397,21 @@ export class InventarioListComponent implements OnInit {
     return Array.from(new Set(estilos)).sort();
   });
 
+  /** Texto de búsqueda normalizado (sin tildes, espacios ni guiones), como en Catálogo. */
+  private busqueda = computed(() => normalizar(this.searchTerm().trim()));
+
   inventarioFiltrado = computed(() => {
     let items = this.inventario();
 
-    // Filtro de búsqueda
-    const search = this.searchTerm().trim().toLowerCase();
+    // Búsqueda por nombre o por código de color. Igual que en Catálogo, cuando hay texto
+    // la búsqueda es global: los filtros de categoría/marca/estilo no ocultan resultados.
+    const search = this.busqueda();
     if (search) {
-      items = items.filter((i) => i.nombre_modelo.toLowerCase().includes(search));
+      return items.filter(
+        (i) =>
+          normalizar(i.nombre_modelo).includes(search) ||
+          i.codigos.some((codigo) => normalizar(codigo).includes(search)),
+      );
     }
 
     // Filtro de categoría
@@ -398,9 +443,10 @@ export class InventarioListComponent implements OnInit {
     if (!isPlatformBrowser(this.platformId)) return;
 
     this.loading.set(true);
+    // Puede emitir dos veces: primero el caché (instantáneo) y luego el listado actualizado.
     this.inventarioService
-      .getInventario({})
-      .pipe(take(1))
+      .getInventario()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (items) => {
           this.inventario.set(items);
@@ -413,8 +459,29 @@ export class InventarioListComponent implements OnInit {
       });
   }
 
-  onSearchChange(): void {
-    // Trigger signal update (already handled by [(ngModel)])
+  /** Resalta el código que coincide con lo buscado. */
+  coincideCodigo(codigo: string): boolean {
+    const search = this.busqueda();
+    return !!search && normalizar(codigo).includes(search);
+  }
+
+  /** Enter en el buscador: abre la matriz del primer resultado (útil al buscar un código). */
+  abrirPrimerResultado(): void {
+    const primero = this.inventarioFiltrado()[0];
+    if (primero && !this.isExpanded(primero.id_modelo)) {
+      this.toggleExpansion(primero.id_modelo);
+    }
+  }
+
+  /** Miniatura liviana de Cloudinary (la foto original pesa mucho para una fila de 40px). */
+  miniatura(url: string): string {
+    const marcador = '/image/upload/';
+    const i = url.indexOf(marcador);
+    if (!url.includes('res.cloudinary.com') || i < 0) return url;
+    const inicio = i + marcador.length;
+    const resto = url.slice(inicio);
+    if (/^(?:f_|q_|w_|c_)/i.test(resto)) return url;
+    return `${url.slice(0, inicio)}f_auto,q_auto,w_160,h_160,c_fill/${resto}`;
   }
 
   clearSearch(): void {

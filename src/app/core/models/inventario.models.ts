@@ -47,6 +47,7 @@ export interface InventarioItem {
   marca: string;
   estilo: string;
   total_stock_global: number;
+  codigos: string[]; // Código de cada color del modelo (para buscar por código)
 }
 
 /**

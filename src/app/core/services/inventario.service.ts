@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { EMPTY, Observable, concat, of, throwError } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { SessionService } from './session.service';
 import {
@@ -18,6 +18,7 @@ export class InventarioService {
   private http = inject(HttpClient);
   private sessionService = inject(SessionService);
   private apiUrl = environment.apiUrl;
+  private inventarioCache: InventarioItem[] | null = null;
 
   /**
    * Obtiene el header con el idUsuario de la sesión
@@ -44,12 +45,31 @@ export class InventarioService {
       });
     }
 
-    return this.http
+    // Igual que el catálogo de Drops: si ya hay un listado en memoria se emite al instante
+    // y luego se reemplaza con el del backend (el stock cambia con ventas y drops).
+    const usarCache = Object.keys(params).length === 0;
+    const enCache = usarCache ? this.inventarioCache : null;
+
+    const request$ = this.http
       .get<any[]>(`${this.apiUrl}/inventario`, {
         headers: this.getHeaders(),
         params,
       })
-      .pipe(map((items) => items.map((item) => this.mapInventarioItemFromApi(item))));
+      .pipe(
+        map((items) => items.map((item) => this.mapInventarioItemFromApi(item))),
+        tap((items) => {
+          if (usarCache) this.inventarioCache = items;
+        }),
+        catchError((err) => {
+          if (enCache) {
+            console.error('Error actualizando inventario; se conserva el caché:', err);
+            return EMPTY;
+          }
+          return throwError(() => err);
+        }),
+      );
+
+    return enCache ? concat(of(enCache), request$) : request$;
   }
 
   /**
@@ -79,6 +99,7 @@ export class InventarioService {
       marca: item.marca ?? '',
       estilo: item.estilo ?? item.corte ?? '',
       total_stock_global: item.total_stock_global ?? item.totalStockGlobal ?? 0,
+      codigos: (item.codigos ?? []).filter((c: unknown): c is string => typeof c === 'string'),
     };
   }
 
